@@ -84,7 +84,32 @@ test("uses the combined billed quantity when BOM lines resolve to the same part"
   ])
   // 3 per board x 5 boards + 2 spares = 17 at the price break.
   expect(getLineItemCost(quote, "components")).toBe(6.8)
+  expect(getLineItemCost(quote, "feeder_loading")).toBe(3.09)
+  expect(
+    quote.lineItems.find((lineItem) => lineItem.key === "feeder_loading")
+      ?.label,
+  ).toBe("Extended parts loading (1 of 1 unique parts)")
   expect(formatJlcpcbQuote(quote)).toContain("0.4000  U1")
+
+  const standardQuote = estimateJlcpcbQuote({
+    features: createBoardFeatures({
+      widthMm: 50,
+      heightMm: 50,
+      numLayers: 2,
+      smtJointsPerBoard: 14,
+    }),
+    bom: [
+      createPricedBomLine({ designators: ["U1"], quantity: 1, part }),
+      createPricedBomLine({ designators: ["U2", "U3"], quantity: 2, part }),
+    ],
+    options: { assembly: "standard", assembledQuantity: 5 },
+  })
+  expect(getLineItemCost(standardQuote, "feeder_loading")).toBe(1.53)
+  expect(
+    standardQuote.lineItems.find(
+      (lineItem) => lineItem.key === "feeder_loading",
+    )?.label,
+  ).toBe("Parts loading (1 unique parts)")
 })
 
 test("parts without billed-spare details get estimated spares and a range", () => {
