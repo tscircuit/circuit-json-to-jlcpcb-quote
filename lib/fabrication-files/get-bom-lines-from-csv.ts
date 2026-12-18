@@ -18,12 +18,11 @@ export const getBomLinesFromCsv = (bomCsv: string): BomLine[] => {
       .split(/[,\s]+/)
       .filter(Boolean)
     if (designators.length === 0) continue
-    const partNumber = (
-      bomRow["JLCPCB Part #"] ??
-      bomRow["LCSC Part #"] ??
-      bomRow.LCSC ??
+    const partNumber =
+      bomRow["JLCPCB Part #"]?.trim() ||
+      bomRow["LCSC Part #"]?.trim() ||
+      bomRow.LCSC?.trim() ||
       ""
-    ).trim()
     const comment = bomRow.Comment || bomRow.Value || ""
     const groupKey: BomGroupKey = partNumber || `${comment}:${bomRow.Footprint}`
     const existingLine = linesByGroup.get(groupKey)

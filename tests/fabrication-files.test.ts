@@ -37,3 +37,27 @@ test("bottom paste away from any pin is reported", () => {
     "1 paste openings on the bottom are not on a through-hole pin and no parts are placed there; not counted as joints",
   ])
 })
+
+test("blank part number columns do not hide LCSC numbers before BOM grouping", () => {
+  const { bom } = getQuoteInputsFromFabricationFiles({
+    ...createFiles(""),
+    "bom.csv": [
+      "Designator,Comment,Footprint,JLCPCB Part #,LCSC Part #,LCSC",
+      "U1,Controller,QFN,, C123 ,C888",
+      "U2,Controller,QFN,   ,,C456",
+      "U3,Controller,QFN,C123,C999,C888",
+    ].join("\n"),
+  })
+
+  expect(bom).toHaveLength(2)
+  expect(bom[0]).toMatchObject({
+    designators: ["U1", "U3"],
+    requestedJlcPartNumber: "C123",
+    quantity: 2,
+  })
+  expect(bom[1]).toMatchObject({
+    designators: ["U2"],
+    requestedJlcPartNumber: "C456",
+    quantity: 1,
+  })
+})
