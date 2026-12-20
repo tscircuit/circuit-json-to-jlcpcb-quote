@@ -22,12 +22,12 @@ const quoteNema17 = (
   })
 
 test("tsci quote estimate --quantity 100 --assembled 100 on the NEMA17 driver", () => {
-  // Record the current overestimate so a future calibration shows the change.
+  // Keep the CLI summary and the total returned to API callers in sync.
   const quote = quoteNema17(100)
   expect(quote.summary.grandTotal.total).toBe(quote.grandTotal)
   const [summary] = formatJlcpcbQuote(quote).split("\n\nDETAILS\n")
   expect(summary).toMatchInlineSnapshot(`
-    "JLCPCB estimate (prices as of 2026-11-12, USD, delivery to the US with duties paid)
+    "JLCPCB estimate (prices as of 2026-12-20, USD, delivery to the US with duties paid)
     Board: 42.3 x 42.32 mm, 4 layers, 1.6mm fr4, hasl_lead_free
     Vias: 127, smallest 0.3/0.5 mm
 
@@ -35,13 +35,13 @@ test("tsci quote estimate --quantity 100 --assembled 100 on the NEMA17 driver", 
       PCB fabrication, 100 boards                             $53.40                 $0.53 / PCB
       Assembly, Standard PCBA                                $110.59     $1.11 / assembled board
       Parts                                                  $165.60     $1.66 / assembled board
-      Shipping, DHL Express (DDP) (10.16kg)                  $375.27     $3.75 / assembled board
+      Est. freight only, DHL Express (DDP) 7.62kg            $195.31     $1.95 / assembled board
       Import duties and taxes (35% of merchandise)           $115.36     $1.15 / assembled board
       Duty and tax disbursement fee                            $7.52     $0.08 / assembled board
       Sales tax (8.625% of merchandise)                       $28.43     $0.28 / assembled board
       ------------------------------------------------------------------------------------------
-      Grand total                                            $856.17     $8.56 / assembled board
-                                         (range $710.80 to $1040.19)
+      Grand total                                            $676.21     $6.76 / assembled board
+                                          (range $584.83 to $788.24)
 
       Shipping and taxes assume delivery to the United States with duties paid: 35% import duties and 8.625% sales tax (the rate on tscircuit's orders; it depends on the delivery address). Other destinations are not modelled."
   `)
@@ -61,7 +61,7 @@ const compareFreight = (option: ShippingOption, observed: number) => {
 
 // https://jlcpcb.com/shipping, United States, DDP, 2026-12-20, USD.
 // Use the same input weight to isolate carrier rates from weight estimation.
-// 10.16 kg came from the CLI. The actual packed weight is unknown.
+// 10.16 kg came from the original CLI run. Actual packed weight is unknown.
 const calculatorFreight = { dhl: 248.89, ups: 120.76 }
 
 test("US DDP freight at 10.16 kg compared with the JLCPCB calculator", () => {
@@ -74,15 +74,15 @@ test("US DDP freight at 10.16 kg compared with the JLCPCB calculator", () => {
     [
       {
         "carrier": "dhl",
-        "difference": 126.38,
-        "estimated": 375.27,
+        "difference": 0,
+        "estimated": 248.89,
         "observed": 248.89,
         "weightKg": 10.16,
       },
       {
         "carrier": "ups",
-        "difference": 492.5,
-        "estimated": 613.26,
+        "difference": 0,
+        "estimated": 120.76,
         "observed": 120.76,
         "weightKg": 10.16,
       },
@@ -91,18 +91,20 @@ test("US DDP freight at 10.16 kg compared with the JLCPCB calculator", () => {
 })
 
 test("200 assembled boards with automatic weight compared with a JLCPCB UPS quote", () => {
-  // Same board, US UPS Express Saver (DDP), 2026-12-18. Compare only freight.
+  // US UPS Express Saver (DDP), 2026-12-18. This is a calibration point.
   // The 100-board parts prices have no bearing on the carrier rate.
   const quote = quoteNema17(200, { carrier: "ups" })
   const ups = quote.shippingOptions.find((option) => option.carrier === "ups")
   if (!ups) throw new Error("Missing UPS shipping option")
-  expect(compareFreight(ups, 153.45)).toMatchInlineSnapshot(`
+  const comparison = compareFreight(ups, 153.45)
+  expect(Math.abs(comparison.difference)).toBeLessThan(1)
+  expect(comparison).toMatchInlineSnapshot(`
     {
       "carrier": "ups",
-      "difference": 1038.47,
-      "estimated": 1191.92,
+      "difference": -0.15,
+      "estimated": 153.3,
       "observed": 153.45,
-      "weightKg": 19.856,
+      "weightKg": 14.656,
     }
   `)
 })
@@ -114,6 +116,10 @@ test.each([{ shippingCost: 0 }, { shippingCost: calculatorFreight.dhl }])(
     const updated = quoteNema17(100, { shippingCost })
     const freight = original.summary.rows.find((row) => row.key === "shipping")
     if (!freight) throw new Error("Missing shipping row")
+    const updatedFreight = updated.summary.rows.find(
+      (row) => row.key === "shipping",
+    )
+    expect(updatedFreight?.label).toBe("Freight only, DHL Express (DDP)")
     expect(updated.summary.rows).toEqual(
       original.summary.rows.map((row) =>
         row.key === "shipping"
@@ -127,3 +133,13 @@ test.each([{ shippingCost: 0 }, { shippingCost: calculatorFreight.dhl }])(
     )
   },
 )
+
+test("100 bare boards use the PCB weight without assembly packing", () => {
+  const quote = estimateJlcpcbQuote({
+    features: nema17Features,
+    bom: [],
+    options: { quantity: 100, assembly: "none" },
+  })
+  // The JLCPCB quote page reported 0.75 kg for these dimensions.
+  expect(quote.shippingOptions[0]?.weightKg).toBeCloseTo(0.75, 2)
+})

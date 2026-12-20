@@ -74,11 +74,11 @@ export interface JlcpcbQuoteOptions {
   /** Carrier whose shipping and taxes go into `grandTotal`. Default "dhl". */
   carrier?: ShippingCarrier
   /**
-   * The exact shipping cost JLCPCB's checkout shows for `carrier`. Without it
-   * shipping is estimated from the order weight.
+   * Freight only for `carrier`, before duties, disbursement and sales tax.
+   * Omit to estimate US freight from the billable weight.
    */
   shippingCost?: number
-  /** Order weight in kg, as JLCPCB's quote page shows it. Estimated if absent. */
+  /** Billable kg including packaging, as shown by JLCPCB. Estimated if absent. */
   shippingWeightKg?: number
   /**
    * Combined state and local sales tax rate of the US delivery address, e.g.
