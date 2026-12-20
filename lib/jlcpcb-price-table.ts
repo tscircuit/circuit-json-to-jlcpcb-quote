@@ -17,14 +17,14 @@
  */
 import type { LayerCount } from "./types"
 
-export const JLCPCB_PRICE_TABLE_VERSION = "2026-11-12"
+export const JLCPCB_PRICE_TABLE_VERSION = "2026-12-20"
 
 /** What the order form is taken to say when the caller does not */
 export const orderDefaults = {
   quantity: 5,
   assembledQuantity: 2,
   surfaceFinish: "hasl_lead_free",
-  /** The cheaper of the two on every quote seen */
+  /** Default service. Both carriers are priced for comparison. */
   carrier: "dhl",
   jlcsearchBaseUrl: "https://jlcsearch.tscircuit.com",
 } as const
@@ -271,29 +271,59 @@ export const landedCostPrices = {
       service: "DHL Express (DDP)",
       /** quoted: Y63 and Y98. Y45 (September 2026) had none. */
       disbursementFee: 7.52,
-      /** heuristic: the UPS line scaled by the one DHL/UPS pair (39.58/64.68) */
-      shippingBase: 4.23,
-      shippingPerKg: 36.52,
+      /** 32 billed kg cost $388.85. */
+      bulkFreightPerKg: 388.85 / 32,
     },
     ups: {
       service: "UPS Express Saver (DDP)",
       /** quoted: one cart */
       disbursementFee: 4.44,
-      /** heuristic: line through two quotes, 0.33kg $26.60 and 0.968kg $64.68 */
-      shippingBase: 6.91,
-      shippingPerKg: 59.68,
+      /** 32 billed kg cost $286.67. */
+      bulkFreightPerKg: 286.67 / 32,
     },
   },
+  /**
+   * US DDP freight only, USD, https://jlcpcb.com/shipping on 2026-12-20.
+   * Sampled half-kg brackets. Keep both sides of the DHL jump above 5 kg.
+   * Above 20 kg the calculator switched to whole kg ($255.19 DHL and
+   * $188.12 UPS at both 20.01 and 21 kg).
+   */
+  freightBrackets: [
+    { kg: 0.5, dhl: 30.39, ups: 26.19 },
+    { kg: 1, dhl: 31.77, ups: 31.2 },
+    { kg: 1.5, dhl: 36.17, ups: 37.78 },
+    { kg: 2, dhl: 39, ups: 42.52 },
+    { kg: 2.5, dhl: 45.62, ups: 39.16 },
+    { kg: 3, dhl: 52.25, ups: 44.97 },
+    { kg: 4.5, dhl: 72.11, ups: 61.17 },
+    { kg: 5, dhl: 78.73, ups: 66.59 },
+    { kg: 5.5, dhl: 141.17, ups: 70.93 },
+    { kg: 8, dhl: 195.31, ups: 97.75 },
+    { kg: 10, dhl: 238.62, ups: 115.55 },
+    { kg: 10.5, dhl: 248.89, ups: 120.76 },
+    { kg: 15, dhl: 341.4, ups: 153.3 },
+    { kg: 15.5, dhl: 351.67, ups: 157.04 },
+    { kg: 20, dhl: 444.18, ups: 186.05 },
+    { kg: 21, dhl: 255.19, ups: 188.12 },
+  ] as const,
   estimatedShippingRange: { lowFraction: 0.7, highFraction: 1.4 },
   /**
-   * heuristic: order weight as JLCPCB's quote page reports it, packaging
-   * included. Fitted to one board (144.5x82mm, 4 layers): 0.33kg for 5 bare
-   * boards, 0.968kg with 2 of them assembled, 1.23kg with 5 assembled.
+   * Heuristic for billable weight including packing and dimensional weight.
+   * Bare 1.6 mm FR4 quotes: 5 × 144.5 × 82 mm at 330 g and 100 × 42.3 ×
+   * 42.32 mm at 750 g. The first board gave 968 g with 2 assembled and
+   * 1,230 g with 5 assembled, or ~463 g per order plus ~87 g per assembly.
+   *
+   * Split that allowance into a fixed and an area-dependent term. For the
+   * smaller board, UPS quoted $153.45 for 200 on 2026-12-18. The closest
+   * US rate ($153.30 at 15 billed kg) suggests ~64 g per assembly.
+   * That second point is inferred from freight, not a measured weight.
    */
   weight: {
-    bareGramsPerCm2PerMm: 0.348,
+    packagingGrams: 122,
+    bareGramsPerCm2PerMm: 0.219,
     assemblyPackagingGrams: 463,
-    gramsPerAssembledBoard: 87,
+    gramsPerAssembledBoard: 60,
+    assemblyGramsPerCm2: 0.228,
   },
 }
 
