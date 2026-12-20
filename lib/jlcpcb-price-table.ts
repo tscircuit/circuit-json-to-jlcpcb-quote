@@ -17,14 +17,14 @@
  */
 import type { LayerCount } from "./types"
 
-export const JLCPCB_PRICE_TABLE_VERSION = "2026-11-12"
+export const JLCPCB_PRICE_TABLE_VERSION = "2026-12-20"
 
 /** What the order form is taken to say when the caller does not */
 export const orderDefaults = {
   quantity: 5,
   assembledQuantity: 2,
   surfaceFinish: "hasl_lead_free",
-  /** The cheaper of the two on every quote seen */
+  /** Default from the small-order observations; bulk ranking is unknown. */
   carrier: "dhl",
   jlcsearchBaseUrl: "https://jlcsearch.tscircuit.com",
 } as const
@@ -255,9 +255,10 @@ export const estimatedPartBilling = {
  */
 export const landedCostPrices = {
   /**
-   * calibrated: import duties and taxes are 35% of the merchandise total
+   * historical calibration: import duties and taxes were 35% of the merchandise total
    * (after discounts), to the cent on orders Y45, Y63 and Y98. JLCPCB's cart
-   * labels it "Value-Added Tax".
+   * labels it "Value-Added Tax". This is not a universal or current tariff.
+   * Classification, destination, date and checkout can change the charge.
    */
   importTaxRate: 0.35,
   /**
@@ -286,15 +287,33 @@ export const landedCostPrices = {
   },
   estimatedShippingRange: { lowFraction: 0.7, highFraction: 1.4 },
   /**
-   * heuristic: order weight as JLCPCB's quote page reports it, packaging
-   * included. Fitted to one board (144.5x82mm, 4 layers): 0.33kg for 5 bare
-   * boards, 0.968kg with 2 of them assembled, 1.23kg with 5 assembled.
+   * Physical mass and packing assumptions, NOT a fit to a single checkout.
+   * FR4 density: https://jlcpcb.com/blog/aluminum-pcbs-vs-traditional-fr4-thermal-analysis
+   * Copper thickness: https://jlcpcb.com/help/article/jlcpcb-copper-weight
+   * Full copper coverage is a conservative mass allowance; layout coverage is unknown.
+   * Packing and component allowances are heuristics, not supplier specifications.
+   * Billable weight is max(gross, dimensional), not just PCB mass:
+   * https://cart.jlcpcb.com/quote
+   * https://dct.dhl.com/help (cm3 / 5000 = kg).
    */
   weight: {
-    bareGramsPerCm2PerMm: 0.348,
-    assemblyPackagingGrams: 463,
-    gramsPerAssembledBoard: 87,
+    fr4GramsPerCm3: 1.85,
+    flexGramsPerCm3: 1.42, // heuristic polyimide; adhesive/stiffeners unknown
+    copperGramsPerCm3: 8.96,
+    outerCopperMm: 0.035,
+    innerCopperMm: 0.0175,
+    componentGramsPerCm2: 0.3, // heuristic; no component masses in the BOM
+    barePackagingKg: 0.15,
+    assemblyPackagingKg: 0.35,
+    assembledPackingHeightMm: 20, // heuristic separation/protection per board
+    packingAreaFactor: 1.5, // heuristic allowance for voids and protection
+    volumetricDivisorCm3PerKg: 5000,
   },
+  /** No bulk tariff table is available; never describe extrapolation as quoted. */
+  shippingCalibrationKg: { low: 0.33, high: 0.968 },
+  extrapolatedShippingRange: { lowFraction: 0.5, highFraction: 2 },
+  /** Sensitivity bounds, not a guarantee or a statutory tariff range. */
+  estimatedTaxRange: { lowFraction: 0.5, highFraction: 1.5 },
 }
 
 /** How fabrication files are read */

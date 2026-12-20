@@ -74,10 +74,18 @@ export interface JlcpcbQuoteOptions {
   /** Carrier whose shipping and taxes go into `grandTotal`. Default "dhl". */
   carrier?: ShippingCarrier
   /**
-   * The exact shipping cost JLCPCB's checkout shows for `carrier`. Without it
-   * shipping is estimated from the order weight.
+   * Freight ONLY from JLCPCB's checkout for `carrier`, excluding import charges,
+   * sales tax and fees even when the service is DDP. Estimated if absent.
    */
   shippingCost?: number
+  /**
+   * Exact combined import charges, sales tax and fees from checkout for `carrier`.
+   * Replaces ALL estimated tax/fee lines for that carrier; excludes freight.
+   * Use 0 only when checkout confirms no separate taxes/fees are payable.
+   */
+  taxesAndFeesCost?: number
+  /** US import-charge estimate as a fraction of merchandise; historical default 0.35. */
+  importTaxRate?: number
   /** Order weight in kg, as JLCPCB's quote page shows it. Estimated if absent. */
   shippingWeightKg?: number
   /**
@@ -218,7 +226,7 @@ export interface ShippingOption {
   /** e.g. "DHL Express (DDP)" */
   service: string
   weightKg: number
-  /** Shipping, import taxes, disbursement fee and sales tax */
+  /** Freight and either estimated tax lines or one confirmed tax/fee aggregate */
   lineItems: QuoteLineItem[]
   /** Sum of `lineItems` */
   total: number
@@ -298,7 +306,7 @@ export interface JlcpcbQuote {
   /**
    * Where shipping and taxes are priced for. Only delivery to the United
    * States with duties paid is modelled, and the sales tax rate belongs to
-   * one address, so the grand total is right for that destination only.
+   * one address, so this remains an estimate for that destination.
    */
   destination: {
     country: "US"

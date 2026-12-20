@@ -5,7 +5,7 @@ manufacturing quote.
 
 The estimate covers bare PCBs, the charges JLCPCB engineers add after review
 (such as the 4-wire Kelvin test for small vias), assembly fees and parts.
-Shipping, duties and taxes are not included.
+Shipping, duties and taxes are estimated separately.
 
 ## Installation
 
@@ -63,25 +63,57 @@ service in `order.assembly`.
 the US with duties paid, for DHL and UPS side by side, and `grandTotal` uses
 `carrier` (DHL by default):
 
-- **Shipping:** pass the exact `shippingCost` from the checkout, or it is
-  estimated from the order weight (`shippingWeightKg`, as JLCPCB's quote page
-  shows it, or estimated from the board). The estimate is fitted to very few
-  orders and carries a wide range.
-- **Import duties and taxes:** 35% of the merchandise total.
-- **Duty and tax disbursement fee:** the carrier's fixed fee.
-- **Sales tax:** `salesTaxRate` of the merchandise total. Shipping is not
-  taxed. The rate depends on the delivery address; the default is the rate on
-  tscircuit's own orders.
+- **Shipping:** `shippingCost` means freight only, excluding separately billed
+  duties, taxes and fees, including for a DDP service. DDP describes who settles
+  duties; it does not prove the checkout freight line includes them. The
+  historical checkouts in the tests show separate freight and tax/fee lines.
+- **Confirmed checkout taxes:** pass `taxesAndFeesCost` for the selected `carrier`
+  to replace **all** estimated import, sales tax and disbursement lines with one
+  combined checkout amount. It excludes freight. No allocation to individual
+  taxes is invented, and the other carrier remains estimated. A confirmed zero
+  is respected. Do not pass an all-inclusive delivery amount as freight and then
+  add its taxes again.
+- **Unconfirmed taxes:** the default 35% import-charge and 8.625% sales-tax rates
+  are historical observations, not universal/current tariffs. `importTaxRate`
+  and `salesTaxRate` accept address/classification-specific estimates. The
+  merchandise-only tax base is also a historical assumption. Fees and taxes
+  remain heuristic; default rates carry sensitivity ranges (50–150% of the
+  historical charge, not guaranteed limits). A supplied rate removes that rate
+  sensitivity, but does not confirm a checkout charge or its taxable base.
 
-The import and sales tax rules reproduce three real checkouts to within two
-cents.
+Only US delivery with duties paid is modelled. `quote.destination.note` and
+warnings state the assumptions. Historical checkout central values still replay
+within two cents; that does not validate other dates, destinations, classifications
+or quantities. Use checkout amounts when available.
 
-Only delivery to the United States is modelled. The 35% import duty applies
-to US deliveries, and the default sales tax rate is the one on tscircuit's own
-orders, so the grand total is right for that address only; pass
-`salesTaxRate` for another US address. `quote.destination.note` states these
-assumptions, and the text output and quote page show it under the grand total.
+### Billable weight and freight coverage
 
+`shippingWeightKg` overrides the estimated **billable** weight, not just PCB mass.
+Otherwise the model uses substrate volume/density and a conservative full-copper
+mass allowance, plus an area-based component allowance. Packed volume is estimated
+from ordered PCB thickness, a per-assembled-board packing height and void space.
+The larger of gross and dimensional weight, plus a carton allowance, is used.
+This replaces the old 87g per assembled board regardless of area.
+
+FR4 density and default copper thicknesses come from [JLCPCB's material
+comparison](https://jlcpcb.com/blog/aluminum-pcbs-vs-traditional-fr4-thermal-analysis)
+and [copper guide](https://jlcpcb.com/help/article/jlcpcb-copper-weight).
+JLCPCB's [quote page](https://cart.jlcpcb.com/quote) describes using the larger
+of gross and volume weight; [DHL](https://dct.dhl.com/help) documents the
+5000 cm3/kg divisor. Component mass (0.3g/cm2), protective spacing (20mm),
+void factor (1.5), and carton mass (150g bare / 350g assembled) are explicit
+**heuristics**, not supplier packing specifications or a fit to the NEMA17 quote.
+Tall connectors, heatsinks, retained panels and flex stiffeners need checkout
+weight. The dimensional divisor is provisionally shared between carriers; actual
+carton dimensions, carrier rounding and shipment-specific rules are unknown.
+
+The existing freight observations cover only 0.33–0.968kg. No verified bulk
+DHL/UPS rate table is present in the existing order dataset, so the historical
+carrier lines remain provisional, with a wider 50–200% sensitivity range when
+weight is estimated or outside that interval. No bulk tier or carrier price
+ranking is claimed. JLCPCB [confirms freight depends on destination, weight and
+method, with final cost at checkout](https://jlcpcb.com/help/article/how-much-does-shipping-cost).
+The ranges are not accuracy guarantees.
 From the command line:
 
 ```sh

@@ -98,6 +98,7 @@ export const estimateJlcpcbQuote = (order: {
   const carrier = options.carrier ?? orderDefaults.carrier
   const salesTaxRate =
     options.salesTaxRate ?? landedCostPrices.defaultSalesTaxRate
+  const importTaxRate = options.importTaxRate ?? landedCostPrices.importTaxRate
   const isDefaultSalesTaxRate = options.salesTaxRate === undefined
   const shippingOptions = estimateShippingOptions({
     features,
@@ -106,6 +107,9 @@ export const estimateJlcpcbQuote = (order: {
     merchandise,
     selectedCarrier: carrier,
     shippingCost: options.shippingCost,
+    taxesAndFeesCost: options.taxesAndFeesCost,
+    importTaxRate: options.importTaxRate,
+    isDefaultSalesTaxRate,
     shippingWeightKg: options.shippingWeightKg,
     salesTaxRate,
   })
@@ -120,10 +124,10 @@ export const estimateJlcpcbQuote = (order: {
     features,
     destination: {
       country: "US",
-      importTaxRate: landedCostPrices.importTaxRate,
+      importTaxRate,
       salesTaxRate,
       isDefaultSalesTaxRate,
-      note: `Shipping and taxes assume delivery to the United States with duties paid: ${formatPercent(landedCostPrices.importTaxRate)} import duties and ${formatPercent(salesTaxRate)} sales tax${isDefaultSalesTaxRate ? " (the rate on tscircuit's orders; it depends on the delivery address)" : ""}. Other destinations are not modelled.`,
+      note: `Shipping and taxes assume delivery to the United States with duties paid. Freight excludes the separately listed checkout duties, taxes and fees. ${options.taxesAndFeesCost !== undefined ? "The selected carrier uses the supplied combined checkout tax/fee amount; other carriers remain estimates." : `Taxes are estimates: ${formatPercent(importTaxRate)} import charges${options.importTaxRate === undefined ? " (historical assumption, not a universal tariff)" : " (supplied rate)"} and ${formatPercent(salesTaxRate)} sales tax${isDefaultSalesTaxRate ? " (historical address; set the rate for your delivery address)" : " (supplied address rate)"}.`} Other destinations are not modelled.`,
     },
     summary: buildQuoteSummary({
       quantity,
@@ -158,6 +162,21 @@ export const estimateJlcpcbQuote = (order: {
     highGrandTotal: selectedShipping.highGrandTotal,
     warnings: [
       ...(order.warnings ?? []),
+      ...(options.shippingCost === undefined
+        ? [
+            "Freight is a heuristic, not a live carrier quote; bulk rate tiers are unavailable. Verify the selected carrier at checkout.",
+          ]
+        : []),
+      ...(options.shippingWeightKg === undefined
+        ? [
+            "Billable weight uses estimated material, components and packing; component heights/masses, assembly panels and carton dimensions are unknown. Supply shippingWeightKg from checkout, especially for flex/stiffeners or tall/heavy parts.",
+          ]
+        : []),
+      ...(options.taxesAndFeesCost === undefined
+        ? [
+            "Import charges, sales tax base and carrier fees may differ from historical orders. Supply the combined taxesAndFeesCost from checkout to replace the estimated tax/fee lines.",
+          ]
+        : []),
       ...fabrication.warnings,
       ...review.warnings,
       ...(selectedOption?.warnings ?? []),

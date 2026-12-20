@@ -55,6 +55,8 @@ export const readQuoteOptions = (args: string[]): JlcpcbQuoteOptions => ({
   unresolvedParts: args.includes("--exclude-unresolved") ? "exclude" : "error",
   carrier: readChoice({ args, name: "carrier" }, CARRIER_CHOICES),
   shippingCost: readNumber(args, "shipping-cost"),
+  taxesAndFeesCost: readNumber(args, "taxes-and-fees-cost"),
+  importTaxRate: readNumber(args, "import-tax-rate"),
   shippingWeightKg: readNumber(args, "weight"),
   salesTaxRate: readNumber(args, "sales-tax-rate"),
 })

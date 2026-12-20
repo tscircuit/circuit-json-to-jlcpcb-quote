@@ -20,29 +20,49 @@ interface ShippedOrder {
   selectedCarrier: ShippingCarrier
   /** Exact shipping cost for `selectedCarrier`, from JLCPCB's checkout */
   shippingCost?: number
+  taxesAndFeesCost?: number
+  importTaxRate?: number
+  isDefaultSalesTaxRate?: boolean
   shippingWeightKg?: number
   salesTaxRate: number
 }
 
-/** Order weight as JLCPCB's quote page reports it, packaging included. */
+/**
+ * Heuristic billable weight: max(material + components, packed volume) + carton.
+ * A packing estimate, NOT JLCPCB's measured weight. Exact checkout weight wins.
+ */
 export const estimateOrderWeightKg = (order: {
   features: BoardFeatures
   quantity: number
   assembledQuantity: number
 }): number => {
   const { weight } = landedCostPrices
-  const boardAreaCm2 = (order.features.widthMm * order.features.heightMm) / 100
-  const bareGrams =
-    weight.bareGramsPerCm2PerMm *
-    boardAreaCm2 *
-    order.features.thicknessMm *
-    order.quantity
-  const assemblyGrams =
-    order.assembledQuantity > 0
-      ? weight.assemblyPackagingGrams +
-        weight.gramsPerAssembledBoard * order.assembledQuantity
-      : 0
-  return Math.round(bareGrams + assemblyGrams) / 1000
+  const { features, quantity, assembledQuantity } = order
+  const areaCm2 = (features.widthMm * features.heightMm) / 100
+  const copperMm =
+    Math.min(features.numLayers, 2) * weight.outerCopperMm +
+    Math.max(0, features.numLayers - 2) * weight.innerCopperMm
+  const substrateMm = Math.max(0, features.thicknessMm - copperMm)
+  const density =
+    features.material === "fr4" ? weight.fr4GramsPerCm3 : weight.flexGramsPerCm3
+  const pcbGrams =
+    (areaCm2 * (substrateMm * density + copperMm * weight.copperGramsPerCm3)) /
+    10
+  // Every PCB is counted once, including the ones that get assembled.
+  const grossKg =
+    (pcbGrams * quantity +
+      areaCm2 * weight.componentGramsPerCm2 * assembledQuantity) /
+    1000
+  const packedHeightCm =
+    (features.thicknessMm * quantity +
+      weight.assembledPackingHeightMm * assembledQuantity) /
+    10
+  const dimensionalKg =
+    (areaCm2 * packedHeightCm * weight.packingAreaFactor) /
+    weight.volumetricDivisorCm3PerKg
+  const cartonKg =
+    assembledQuantity > 0 ? weight.assemblyPackagingKg : weight.barePackagingKg
+  return Math.ceil((Math.max(grossKg, dimensionalKg) + cartonKg) * 1000) / 1000
 }
 
 const estimateShippingLineItem = (
@@ -61,7 +81,13 @@ const estimateShippingLineItem = (
     })
   }
   const cost = prices.shippingBase + prices.shippingPerKg * order.weightKg
-  const range = landedCostPrices.estimatedShippingRange
+  const calibration = landedCostPrices.shippingCalibrationKg
+  const extrapolated =
+    order.weightKg < calibration.low || order.weightKg > calibration.high
+  const range =
+    order.shippingWeightKg === undefined || extrapolated
+      ? landedCostPrices.extrapolatedShippingRange
+      : landedCostPrices.estimatedShippingRange
   return createQuoteLineItem({
     category: "shipping_and_taxes",
     key: "shipping",
@@ -70,7 +96,7 @@ const estimateShippingLineItem = (
     lowCost: cost * range.lowFraction,
     highCost: cost * range.highFraction,
     confidence: "heuristic",
-    note: "Estimated from the order weight; JLCPCB's checkout shows the exact cost",
+    note: `Freight only; duties, taxes and fees are separate checkout lines. ${extrapolated ? "Outside the observed 0.33–0.968kg range; bulk carrier tiers are unknown. " : ""}${order.shippingWeightKg === undefined ? "Weight uses heuristic component and packing allowances. " : ""}Verify freight and billable weight at checkout.`,
   })
 }
 
@@ -80,15 +106,23 @@ const createMerchandiseTax = (tax: {
   label: string
   rate: number
   merchandise: ShippedOrder["merchandise"]
+  uncertainRate: boolean
 }) =>
   createQuoteLineItem({
     category: "shipping_and_taxes",
     key: tax.key,
     label: `${tax.label} (${formatPercent(tax.rate)} of merchandise)`,
     cost: tax.merchandise.total * tax.rate,
-    lowCost: tax.merchandise.lowTotal * tax.rate,
-    highCost: tax.merchandise.highTotal * tax.rate,
-    confidence: "calibrated",
+    lowCost:
+      tax.merchandise.lowTotal *
+      tax.rate *
+      (tax.uncertainRate ? landedCostPrices.estimatedTaxRange.lowFraction : 1),
+    highCost:
+      tax.merchandise.highTotal *
+      tax.rate *
+      (tax.uncertainRate ? landedCostPrices.estimatedTaxRange.highFraction : 1),
+    confidence: "heuristic",
+    note: "Estimated checkout charge, not a current statutory rate. Classification, address and date matter; confirmed taxesAndFeesCost replaces all tax/fee estimates.",
   })
 
 const estimateShippingOption = (
@@ -96,12 +130,12 @@ const estimateShippingOption = (
   order: ShippedOrder & { weightKg: number },
 ): ShippingOption => {
   const prices = landedCostPrices.carriers[carrier]
-  const lineItems = [
-    estimateShippingLineItem(carrier, order),
+  const taxLineItems = [
     createMerchandiseTax({
       key: "import_taxes",
       label: "Import duties and taxes",
-      rate: landedCostPrices.importTaxRate,
+      rate: order.importTaxRate ?? landedCostPrices.importTaxRate,
+      uncertainRate: order.importTaxRate === undefined,
       merchandise: order.merchandise,
     }),
     createQuoteLineItem({
@@ -109,14 +143,34 @@ const estimateShippingOption = (
       key: "disbursement_fee",
       label: "Duty and tax disbursement fee",
       cost: prices.disbursementFee,
-      confidence: "quoted",
+      confidence: "heuristic",
+      lowCost: 0,
+      highCost: prices.disbursementFee * 2,
+      note: "Historical carrier fee; current fees depend on checkout.",
     }),
     createMerchandiseTax({
       key: "sales_tax",
       label: "Sales tax",
       rate: order.salesTaxRate,
+      uncertainRate: order.isDefaultSalesTaxRate !== false,
       merchandise: order.merchandise,
     }),
+  ]
+  const lineItems = [
+    estimateShippingLineItem(carrier, order),
+    ...(carrier === order.selectedCarrier &&
+    order.taxesAndFeesCost !== undefined
+      ? [
+          createQuoteLineItem({
+            category: "shipping_and_taxes",
+            key: "taxes_and_fees",
+            label: "Duties, taxes and fees (checkout total)",
+            cost: order.taxesAndFeesCost,
+            confidence: "quoted",
+            note: "Combined checkout amount, excluding freight. No unverified allocation to import tax, sales tax or disbursement fees.",
+          }),
+        ]
+      : taxLineItems),
   ]
   const total = sumLineItems(lineItems, "cost")
   const lowTotal = sumLineItems(lineItems, "lowCost")
@@ -143,6 +197,17 @@ const estimateShippingOption = (
 export const estimateShippingOptions = (
   order: ShippedOrder,
 ): ShippingOption[] => {
+  for (const [name, value] of Object.entries({
+    shippingCost: order.shippingCost,
+    shippingWeightKg: order.shippingWeightKg,
+    taxesAndFeesCost: order.taxesAndFeesCost,
+    importTaxRate: order.importTaxRate,
+    salesTaxRate: order.salesTaxRate,
+  })) {
+    if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+      throw new Error(`${name} must be a finite number of at least 0`)
+    }
+  }
   const weightKg = order.shippingWeightKg ?? estimateOrderWeightKg(order)
   return CARRIERS.map((carrier) =>
     estimateShippingOption(carrier, { ...order, weightKg }),
