@@ -5,7 +5,7 @@ manufacturing quote.
 
 The estimate covers bare PCBs, the charges JLCPCB engineers add after review
 (such as the 4-wire Kelvin test for small vias), assembly fees and parts.
-Shipping, duties and taxes are not included.
+The grand total includes estimated US freight, duties, fees and sales tax.
 
 ## Installation
 
@@ -59,28 +59,27 @@ service in `order.assembly`.
 
 ## Shipping and taxes
 
-`shippingOptions` adds what JLCPCB's checkout charges on top for delivery to
-the US with duties paid, for DHL and UPS side by side, and `grandTotal` uses
-`carrier` (DHL by default):
+`shippingOptions` compares DHL and UPS for US delivery with duties paid (DDP).
+`grandTotal` uses the selected `carrier` (DHL by default).
 
-- **Shipping:** pass the exact `shippingCost` from the checkout, or it is
-  estimated from the order weight (`shippingWeightKg`, as JLCPCB's quote page
-  shows it, or estimated from the board). The estimate is fitted to very few
-  orders and carries a wide range.
-- **Import duties and taxes:** 35% of the merchandise total.
-- **Duty and tax disbursement fee:** the carrier's fixed fee.
-- **Sales tax:** `salesTaxRate` of the merchandise total. Shipping is not
-  taxed. The rate depends on the delivery address; the default is the rate on
-  tscircuit's own orders.
+If you have JLCPCB's checkout breakdown, pass **only the freight line** as
+`shippingCost` (`--shipping-cost`). This overrides freight for the selected
+carrier. An all-in amount would count duties and fees twice.
 
-The import and sales tax rules reproduce three real checkouts to within two
-cents.
+Otherwise the estimator uses `shippingWeightKg` (`--weight`) for both carriers.
+If omitted, it estimates billable weight from board volume, assembled area,
+quantities and packing allowances. This is a rough estimate, especially for
+bulky components. Use the weight shown by JLCPCB when available.
 
-Only delivery to the United States is modelled. The 35% import duty applies
-to US deliveries, and the default sales tax rate is the one on tscircuit's own
-orders, so the grand total is right for that address only; pass
-`salesTaxRate` for another US address. `quote.destination.note` states these
-assumptions, and the text output and quote page show it under the grand total.
+The offline rates come from the [JLCPCB shipping calculator](https://jlcpcb.com/shipping)
+for the US on December 20, 2026. The estimator rounds up to half kilograms
+through 20 kg and interpolates missing price brackets for each carrier. Above
+20 kg it uses whole kilograms and bulk rates. Confirm the price at checkout.
+
+The model adds import duties (35% of merchandise), a carrier disbursement fee
+and sales tax (`salesTaxRate` times merchandise) separately. The default
+8.625% sales tax comes from tscircuit's orders. Set `salesTaxRate` for the
+delivery address. The quote shows these assumptions in `destination.note`.
 
 From the command line:
 

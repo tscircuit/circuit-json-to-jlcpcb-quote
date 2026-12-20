@@ -18,7 +18,7 @@ const getBoardOrderForm = (circuitJson: CircuitJson): BoardOrderForm => {
 /**
  * Estimate what JLCPCB will charge to fabricate (and optionally assemble) a
  * board: bare PCBs, the charges their engineers add after review, assembly
- * fees and parts. Shipping, duties and taxes are not included.
+ * fees and parts. The grand total also includes US freight, duties and taxes.
  *
  * The Circuit JSON is first turned into the fabrication files JLCPCB would
  * receive, and the quote is computed from those files, the way JLCPCB quotes.
