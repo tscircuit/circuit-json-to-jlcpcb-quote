@@ -9,8 +9,9 @@ export interface DrillHit {
   slotEnd: { x: number; y: number } | null
 }
 
-const TOOL_DEFINITION = /^T(\d+)C([\d.]+)/
+const TOOL_DEFINITION = /^T(\d+)(?:[A-Z]-?[\d.]+)*C([\d.]+)/
 const TOOL_SELECTION = /^T(\d+)$/
+const INLINE_SLOT = /^X(-?[\d.]+)Y(-?[\d.]+)G85X(-?[\d.]+)Y(-?[\d.]+)/
 const HIT = /^X(-?[\d.]+)Y(-?[\d.]+)/
 const SLOT_END = /^G85X(-?[\d.]+)Y(-?[\d.]+)/
 const MM_PER_INCH = 25.4
@@ -24,6 +25,7 @@ export const parseExcellonDrill = (drillText: string): DrillHit[] => {
   for (const rawLine of drillText.split("\n")) {
     const line = rawLine.trim()
     if (line === "INCH" || line.startsWith("INCH,")) mmPerUnit = MM_PER_INCH
+    else if (line === "METRIC" || line.startsWith("METRIC,")) mmPerUnit = 1
 
     const toolDefinition = line.match(TOOL_DEFINITION)
     if (toolDefinition) {
@@ -36,11 +38,31 @@ export const parseExcellonDrill = (drillText: string): DrillHit[] => {
     const toolSelection = line.match(TOOL_SELECTION)
     if (toolSelection) {
       const toolNumber = String(Number(toolSelection[1]))
+      if (toolNumber === "0") {
+        selectedDiameterMm = 0
+        continue
+      }
       const diameterMm = toolDiameters.get(toolNumber)
       if (diameterMm === undefined) {
         throw new Error(`Drill file selects undefined tool T${toolNumber}`)
       }
       selectedDiameterMm = diameterMm
+      continue
+    }
+    const inlineSlot = line.match(INLINE_SLOT)
+    if (inlineSlot) {
+      if (selectedDiameterMm <= 0) {
+        throw new Error("Drill file has a hit before any tool is selected")
+      }
+      hits.push({
+        diameterMm: selectedDiameterMm,
+        x: Number(inlineSlot[1]) * mmPerUnit,
+        y: Number(inlineSlot[2]) * mmPerUnit,
+        slotEnd: {
+          x: Number(inlineSlot[3]) * mmPerUnit,
+          y: Number(inlineSlot[4]) * mmPerUnit,
+        },
+      })
       continue
     }
     // "G85X..Y.." is the far end of a slot whose start is the previous hit.
