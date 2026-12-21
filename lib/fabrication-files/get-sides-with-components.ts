@@ -7,7 +7,9 @@ export const getSidesWithComponents = (
 ): BoardSide[] => {
   const sides = new Set<BoardSide>()
   for (const placementRow of parseCsvRows(pickAndPlaceCsv)) {
-    const layer = (placementRow.Layer ?? placementRow.Side ?? "").toLowerCase()
+    const layer = (placementRow.Layer ?? placementRow.Side ?? "")
+      .trim()
+      .toLowerCase()
     if (layer.startsWith("t") || layer.startsWith("f")) sides.add("top")
     else if (layer.startsWith("b")) sides.add("bottom")
     else {
