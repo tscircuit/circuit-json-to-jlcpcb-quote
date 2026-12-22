@@ -66,5 +66,11 @@ export const fetchJlcsearchPart = async (
   const component = components.find(
     (candidate) => `C${candidate.lcsc}` === lcsc,
   )
-  return component ? convertJlcsearchComponentToJlcPart(component) : null
+  if (!component) return null
+  // A catalog row can still have shipping metadata when search supplies the price.
+  return convertJlcsearchComponentToJlcPart({
+    ...component,
+    category: catalogPart?.category ?? component.category,
+    weight_grams: catalogPart?.weight_grams ?? component.weight_grams,
+  })
 }

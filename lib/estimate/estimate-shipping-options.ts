@@ -1,20 +1,23 @@
 import { landedCostPrices } from "../jlcpcb-price-table"
 import type {
-  BoardFeatures,
+  AssemblyType,
   QuoteLineItem,
   ShippingCarrier,
   ShippingOption,
 } from "../types"
 import { createQuoteLineItem, roundToCents } from "./create-quote-line-item"
 import { sumLineItems } from "./estimate-assembly-option"
+import { estimateFreight } from "./estimate-freight"
+import {
+  estimateOrderWeightKg,
+  type WeightInputs,
+} from "./estimate-order-weight"
 import { formatPercent } from "./format-percent"
 
 const CARRIERS: ShippingCarrier[] = ["dhl", "ups"]
 
-interface ShippedOrder {
-  features: BoardFeatures
-  quantity: number
-  assembledQuantity: number
+interface ShippedOrder extends WeightInputs {
+  assembly: AssemblyType
   /** JLCPCB's "Merchandise Total" and its range */
   merchandise: { total: number; lowTotal: number; highTotal: number }
   selectedCarrier: ShippingCarrier
@@ -22,46 +25,6 @@ interface ShippedOrder {
   shippingCost?: number
   shippingWeightKg?: number
   salesTaxRate: number
-}
-
-/** Estimated billable weight, including packaging, before carrier rounding. */
-export const estimateOrderWeightKg = (order: {
-  features: BoardFeatures
-  quantity: number
-  assembledQuantity: number
-}): number => {
-  const { weight } = landedCostPrices
-  const boardAreaCm2 = (order.features.widthMm * order.features.heightMm) / 100
-  const pcbGrams =
-    weight.bareGramsPerCm2PerMm *
-    boardAreaCm2 *
-    order.features.thicknessMm *
-    order.quantity
-  const gramsPerAssembly =
-    weight.gramsPerAssembledBoard + weight.assemblyGramsPerCm2 * boardAreaCm2
-  const assemblyGrams =
-    order.assembledQuantity > 0
-      ? weight.assemblyPackagingGrams +
-        gramsPerAssembly * order.assembledQuantity
-      : 0
-  return Math.round(weight.packagingGrams + pcbGrams + assemblyGrams) / 1000
-}
-
-/** Round up first, then interpolate only the unsampled billing brackets. */
-const estimateFreight = (carrier: ShippingCarrier, weightKg: number) => {
-  const billedKg =
-    weightKg > 20 ? Math.ceil(weightKg) : Math.ceil(weightKg * 2) / 2
-  const { freightBrackets, carriers } = landedCostPrices
-  let lower: (typeof freightBrackets)[number] = freightBrackets[0]
-  for (const upper of freightBrackets) {
-    if (billedKg <= upper.kg) {
-      if (billedKg <= lower.kg) return lower[carrier]
-      const fraction = (billedKg - lower.kg) / (upper.kg - lower.kg)
-      return lower[carrier] + fraction * (upper[carrier] - lower[carrier])
-    }
-    lower = upper
-  }
-  return billedKg * carriers[carrier].bulkFreightPerKg
 }
 
 const estimateShippingLineItem = (
@@ -80,7 +43,8 @@ const estimateShippingLineItem = (
       confidence: "quoted",
     })
   }
-  const cost = estimateFreight(carrier, order.weightKg)
+  const assembly = order.assembledQuantity ? order.assembly : "none"
+  const cost = estimateFreight(carrier, order.weightKg, assembly)
   const range = landedCostPrices.estimatedShippingRange
   return createQuoteLineItem({
     category: "shipping_and_taxes",
