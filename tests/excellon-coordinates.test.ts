@@ -87,3 +87,43 @@ test("keeps explicit decimals and does not guess precision from LZ/TZ alone", ()
     ).toEqual([{ x: 12, y: -3, diameterMm: 1, slotEnd: null }])
   }
 })
+
+const fixedFormat = "; FORMAT={3:3/ absolute / metric / suppress leading zeros}"
+
+test("only a complete FORMAT line in the drill header can set precision", () => {
+  const commands = "T1C0.3\n%\nG90\nG05\nT1\nX12Y-3\nM30"
+  for (const drill of [
+    `M48\n${fixedFormat} (example only)\nMETRIC\n${commands}`,
+    `M48\n;\nFORMAT={3:3/ absolute / metric / keep zeros}\nMETRIC\n${commands}`,
+    `M48\nMETRIC\n${commands.replace("%", `%\n${fixedFormat}`)}`,
+    `M48\nMETRIC\nT1C0.3\nG90\n${fixedFormat}\nT1\nX12Y-3\nM30`,
+    `${fixedFormat}\nM48\nMETRIC\n${commands}`,
+    `M48\nMETRIC\n${commands}\n${fixedFormat}`,
+  ]) {
+    expect(parseExcellonDrill(drill)[0]).toMatchObject({ x: 12, y: -3 })
+  }
+})
+
+test("conflicting FORMAT, unit or zero declarations preserve plain coordinates", () => {
+  for (const header of [
+    `${fixedFormat}\n; FORMAT={2:4/ absolute / metric / keep zeros}\nMETRIC`,
+    `${fixedFormat}\n; FORMAT={-:-/ absolute / metric / decimal}\nMETRIC`,
+    `${fixedFormat.replace("metric", "inch")}\nMETRIC,TZ`,
+    `${fixedFormat}\nMETRIC,LZ`,
+    `${fixedFormat.replace("leading", "trailing")}\nMETRIC,TZ`,
+    `${fixedFormat}\nMETRIC,LZ\nMETRIC,TZ`,
+  ]) {
+    expect(
+      parseExcellonDrill(`M48\n${header}\nT1C0.3\n%\nT1\nX12Y-3\nM30`)[0],
+    ).toMatchObject({ x: 12, y: -3 })
+  }
+})
+
+test("matching declarations and CRLF preserve fixed-point drill coordinates", () => {
+  const header = `${fixedFormat}\n${fixedFormat.replace("3:3/", "3:3 /")}`
+  const drill = `M48\n${header}\nMETRIC,TZ\nT1C0.3\n%\nT1\nX12500Y-3750\nM30\n; FORMAT={-:-/ absolute / metric / decimal}`
+  expect(parseExcellonDrill(drill.replaceAll("\n", "\r\n"))[0]).toMatchObject({
+    x: 12.5,
+    y: -3.75,
+  })
+})

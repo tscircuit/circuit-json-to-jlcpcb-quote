@@ -14,8 +14,50 @@ const TOOL_SELECTION = /^T(\d+)$/
 const HIT = /^X(-?[\d.]+)Y(-?[\d.]+)/
 const SLOT_END = /^G85X(-?[\d.]+)Y(-?[\d.]+)/
 const KICAD_FIXED_FORMAT =
-  /^;\s*FORMAT=\{(\d):(\d)\s*\/\s*absolute\s*\/\s*(?:metric|inch)\s*\/\s*(suppress leading zeros|suppress trailing zeros|keep zeros)\}/im
+  /^;\s*FORMAT=\{(\d):(\d)\s*\/\s*absolute\s*\/\s*(metric|inch)\s*\/\s*(suppress leading zeros|suppress trailing zeros|keep zeros)\}$/i
 const MM_PER_INCH = 25.4
+
+/** Only trust an unambiguous KiCad header. LZ/TZ alone gives no precision. */
+const readFixedFormat = (lines: string[]) => {
+  let inHeader = false
+  let format: RegExpMatchArray | undefined
+  let units: string | undefined
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+    if (!line) continue
+    if (!inHeader) {
+      if (line.startsWith(";")) continue
+      if (line !== "M48") return
+      inHeader = true
+      continue
+    }
+    if (line.startsWith(";")) {
+      if (!/^;\s*FORMAT=\{.*\}$/i.test(line)) continue
+      const next = line.toLowerCase().match(KICAD_FIXED_FORMAT)
+      if (!next) return
+      // Compare captured fields so differences in spacing don't count as conflicts.
+      if (format?.some((value, i) => i > 0 && value !== next[i])) return
+      format = next
+    } else if (/^(METRIC|INCH)(,|$)/.test(line)) {
+      if (units && units !== line) return
+      units = line
+    } else if (line !== "FMAT,2" && !TOOL_DEFINITION.test(line)) {
+      // The header ends at % or M95. Stop at drill commands even if it is missing.
+      break
+    }
+  }
+  if (!format || !units) return
+  const [, wholeDigits, fractionalDigits, unitName, mode] = format
+  const trailing = mode === "suppress trailing zeros"
+  const unit = unitName?.toUpperCase()
+  // KiCad writes LZ when trailing zeros are omitted, TZ when leading ones are.
+  if (units !== unit && units !== `${unit},${trailing ? "LZ" : "TZ"}`) return
+  const decimals = Number(fractionalDigits)
+  return {
+    scale: 10 ** decimals,
+    paddedWidth: trailing ? Number(wholeDigits) + decimals : 0,
+  }
+}
 
 /** Read the drill hits of an Excellon file. A slot counts as one hit. */
 export const parseExcellonDrill = (drillText: string): DrillHit[] => {
@@ -24,23 +66,17 @@ export const parseExcellonDrill = (drillText: string): DrillHit[] => {
   let mmPerUnit = 1
   let selectedDiameterMm = 0
 
-  // LZ/TZ alone does not declare a precision. Keep unmarked files in plain units.
-  const format = drillText.match(KICAD_FIXED_FORMAT)
-  const decimals = Number(format?.[2] ?? 0)
-  const scale = 10 ** decimals
-  const paddedWidth =
-    format?.[3]?.toLowerCase() === "suppress trailing zeros"
-      ? Number(format[1]) + decimals
-      : 0
+  const lines = drillText.split("\n")
+  const format = readFixedFormat(lines)
 
   const coordinateMm = (text: string) => {
     if (!format || text.includes(".")) return Number(text) * mmPerUnit
     // The sign is outside the fixed-width digit field.
-    const width = paddedWidth + (text.startsWith("-") ? 1 : 0)
-    return (Number(text.padEnd(width, "0")) / scale) * mmPerUnit
+    const width = format.paddedWidth + (text.startsWith("-") ? 1 : 0)
+    return (Number(text.padEnd(width, "0")) / format.scale) * mmPerUnit
   }
 
-  for (const rawLine of drillText.split("\n")) {
+  for (const rawLine of lines) {
     const line = rawLine.trim()
     if (line === "INCH" || line.startsWith("INCH,")) mmPerUnit = MM_PER_INCH
 
