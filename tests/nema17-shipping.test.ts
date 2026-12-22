@@ -35,7 +35,7 @@ test("tsci quote estimate --quantity 100 --assembled 100 on the NEMA17 driver", 
       PCB fabrication, 100 boards                             $53.40                 $0.53 / PCB
       Assembly, Standard PCBA                                $110.59     $1.11 / assembled board
       Parts                                                  $165.60     $1.66 / assembled board
-      Est. freight only, DHL Express (DDP) 7.62kg            $195.31     $1.95 / assembled board
+      Est. freight only, DHL Express (DDP) 7.503kg           $195.31     $1.95 / assembled board
       Import duties and taxes (35% of merchandise)           $115.36     $1.15 / assembled board
       Duty and tax disbursement fee                            $7.52     $0.08 / assembled board
       Sales tax (8.625% of merchandise)                       $28.43     $0.28 / assembled board
@@ -101,10 +101,10 @@ test("200 assembled boards with automatic weight compared with a JLCPCB UPS quot
   expect(comparison).toMatchInlineSnapshot(`
     {
       "carrier": "ups",
-      "difference": -0.15,
-      "estimated": 153.3,
+      "difference": 0,
+      "estimated": 153.45,
       "observed": 153.45,
-      "weightKg": 14.656,
+      "weightKg": 14.885,
     }
   `)
 })

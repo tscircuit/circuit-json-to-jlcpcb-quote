@@ -66,27 +66,30 @@ If you have JLCPCB's checkout breakdown, pass **only the freight line** as
 `shippingCost` (`--shipping-cost`). This overrides freight for the selected
 carrier. An all-in amount would count duties and fees twice.
 
-Otherwise the estimator uses `shippingWeightKg` (`--weight`) for both carriers.
-If omitted, it estimates billable weight from the volume of all PCBs and adds
-packing and component allowances for the assembled boards. For Economic PCBA,
-the difference between two and five assemblies of a 144.5 × 82 mm board
-gives the allowance per board. The estimate scales individual wrapping by
-perimeter and shared packing by total assembled area up to the reference
-pack size. It caps the result at the Standard PCBA allowance, which uses a
-larger order with weight inferred from freight. Switching services can still
-increase the estimate. Use JLCPCB's weight when available, especially for
-bulky components.
+Use `shippingWeightKg` (`--weight`) to supply the packed weight for both
+carriers. Otherwise `estimateOrderWeightGrams` returns three estimates.
+
+- **PCBs** use the volume of every fabricated board.
+- **Components** count only installed parts. Each BOM line uses
+  `part.weightGrams` when available, then package, category or reference
+  prefix, and finally 0.1 g for an unknown part. Without a BOM the direct
+  weight helper estimates component weight from populated board area.
+- **Packaging** includes the base parcel plus wrapping and inserts for
+  populated boards. Two [recorded quotes](https://github.com/tscircuit/fake-web-jlcpcb/tree/75bcded/lib/samples/responses)
+  for a 12 × 30 mm board and a 144.5 × 82 mm order at two assembly counts
+  inform this allowance. The model assumes Economic boards share an insert
+  and Standard boards have separate inserts. Changing services can increase
+  billable weight substantially.
 
 The offline rates come from the [JLCPCB shipping calculator](https://jlcpcb.com/shipping)
 for the US on December 20, 2026. The estimator rounds up to half kilograms
 through 20 kg and interpolates missing price brackets for each carrier. Above
 20 kg it uses whole kilograms and bulk rates.
 
-For assembled UPS orders, the Y98 checkout exceeded the calculator price.
-The estimator interpolates from that checkout at 1 billed kg to the public
-calculator at 8 billed kg, the NEMA17 comparison weight. Outside that interval
-it uses the usual calculator rates. This adjustment is a rough estimate based
-on limited data. Confirm the price at checkout.
+For assembled orders, the estimator interpolates between checkout samples
+and the calculator rates. Y98 weighed 0.968 kg. The 0.5 kg DHL bracket for
+Y63 and the 15 kg UPS bracket for the 200-board NEMA17 order are inferred.
+Freight prices never enter the weight calculation. Confirm both at checkout.
 
 The model adds import duties (35% of merchandise), a carrier disbursement fee
 and sales tax (`salesTaxRate` times merchandise) separately. The default

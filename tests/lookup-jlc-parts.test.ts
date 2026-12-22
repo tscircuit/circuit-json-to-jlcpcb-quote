@@ -138,3 +138,25 @@ test("a malformed answer throws instead of being treated as not found", async ()
     "Unexpected answer from jlcsearch for C7",
   )
 })
+
+test("keeps catalog mass and category when search supplies the price", async () => {
+  const result = await lookup(
+    [line],
+    createFakeFetch({
+      catalogComponents: {
+        C7: {
+          ...jlcsearchComponent,
+          price: null,
+          weight_grams: 0.004,
+          category: "Resistors",
+        },
+      },
+      components: { C7: jlcsearchComponent },
+    }),
+  )
+  expect(result.pricedBom[0]?.part).toMatchObject({
+    unitPrice: 0.5,
+    weightGrams: 0.004,
+    category: "Resistors",
+  })
+})

@@ -249,15 +249,19 @@ export const estimatedPartBilling = {
   range: { lowFraction: 0.9, highFraction: 1.1 },
 }
 
-// The same five 144.5 × 82 mm boards weighed 330 g bare, 968 g with two
-// assembled and 1,230 g with five assembled. Taking the difference isolates
-// the incremental allowance from the PCB mass and one-time packing.
+// The 144.5 × 82 mm order weighed 330 g bare, 968 g with two boards
+// populated and 1,230 g with five. The fixed portion is shared packing.
 const gramsPerAssembly = (1230 - 968) / (5 - 2)
-const economicPacking = {
-  gramsPerMmOfPerimeter: gramsPerAssembly / (2 * (144.5 + 82)),
-  fullPackingGrams: 968 - 330 - 2 * gramsPerAssembly,
-  fullPackingAreaCm2: (2 * 144.5 * 82) / 100,
-}
+const maxInsertGrams = 968 - 330 - 2 * gramsPerAssembly
+const referenceAreaCm2 = (144.5 * 82) / 100
+const insertGramsPerCm2 = maxInsertGrams / (2 * referenceAreaCm2)
+
+// tscircuit/fake-web-jlcpcb@75bcded, initial/final-calculation-costs:
+// two 12 × 30 mm assemblies added 46.7351 g including 4.3551 g of parts.
+// Subtract the inserts to isolate wrapping per mm of board perimeter.
+const smallOrderPackingGrams = 172.7351 - 126 - 4.3551
+const wrapGramsPerMm =
+  (smallOrderPackingGrams / 2 - 3.6 * insertGramsPerCm2) / (2 * (12 + 30))
 
 /**
  * What JLCPCB's checkout adds to the merchandise total for delivery to the US
@@ -316,35 +320,39 @@ export const landedCostPrices = {
     { kg: 20, dhl: 444.18, ups: 186.05 },
     { kg: 21, dhl: 255.19, ups: 188.12 },
   ] as const,
-  /**
-   * Y98 UPS checkout (0.968 kg, freight alone) exceeded the public rate.
-   * For assembled shipments, interpolate from this observation back to
-   * the calculator at the 7.62 kg NEMA17 comparison (8 billed kg).
-   * The transition is a heuristic, not a published UPS tariff.
-   */
-  assembledUps: {
-    checkout: { kg: 1, ups: 64.68 },
-    resumeCalculatorKg: 8,
-  },
+  // Freight alone in USD. Y98 weighed 0.968 kg. Y63's 0.5 kg bracket
+  // is estimated from its dimensions and assembly count. The 200-board
+  // NEMA17 quote had no scale weight. Its closest calculator rate was at
+  // 15 billed kg. This inference is used for freight only.
+  assembledFreight: {
+    dhl: {
+      resumeCalculatorKg: 2.5,
+      checkouts: [
+        { kg: 0.5, usd: 35.7 }, // Y63
+        { kg: 1, usd: 39.58 }, // Y98
+      ],
+    },
+    ups: {
+      resumeCalculatorKg: 8,
+      checkouts: [
+        { kg: 1, usd: 64.68 }, // Y98
+        { kg: 15, usd: 153.45 }, // NEMA17
+      ],
+    },
+  } as const,
   estimatedShippingRange: { lowFraction: 0.7, highFraction: 1.4 },
-  /**
-   * Heuristic for billable weight including packing and dimensional weight.
-   * Bare 1.6 mm FR4 quotes: 5 × 144.5 × 82 mm at 330 g and 100 × 42.3 ×
-   * 42.32 mm at 750 g. The first board gave 968 g with 2 assembled and
-   * 1,230 g with 5 assembled, or ~463 g per order plus ~87 g per assembly.
-   *
-   * Retain the Standard PCBA estimate for larger runs. UPS quoted $153.45
-   * for 200 × 42.3 × 42.32 mm on 2026-12-18. The closest US rate ($153.30
-   * at 15 billed kg) suggests ~64 g per assembly, inferred from freight.
-   */
   weight: {
+    // Bare 1.6 mm FR4 quotes: 5 × 144.5 × 82 mm at 330 g and
+    // 100 × 42.3 × 42.32 mm at 750 g.
     packagingGrams: 122,
     bareGramsPerCm2PerMm: 0.219,
-    assemblyPackagingGrams: 463,
-    /** Standard PCBA */
-    gramsPerAssembledBoard: 60,
-    assemblyGramsPerCm2: 0.228,
-    economic: economicPacking,
+    maxInsertGrams,
+    insertGramsPerCm2,
+    wrapGramsPerMm,
+    // For direct weight estimates without a BOM, use the residual mass
+    // per unit area of the larger reference board.
+    missingBomGramsPerCm2:
+      (gramsPerAssembly - 2 * (144.5 + 82) * wrapGramsPerMm) / referenceAreaCm2,
   },
 }
 

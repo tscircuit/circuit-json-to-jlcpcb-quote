@@ -139,6 +139,9 @@ export interface JlcPart {
   lcsc: LcscPartNumber
   mfr: string
   package: string
+  /** Mass of one part, in grams, excluding reels and other packaging. */
+  weightGrams?: number
+  category?: string
   isBasic: boolean
   isPreferred: boolean
   /** Price for one piece */

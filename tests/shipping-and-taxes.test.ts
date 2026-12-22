@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test"
-import {
-  estimateOrderWeightKg,
-  estimateShippingOptions,
-} from "lib/estimate/estimate-shipping-options"
+import { estimateShippingOptions } from "lib/estimate/estimate-shipping-options"
 import {
   estimateJlcpcbQuote,
+  estimateOrderWeightGrams,
+  estimateOrderWeightKg,
   formatJlcpcbQuote,
   type ShippingCarrier,
 } from "lib/index"
@@ -84,21 +83,22 @@ test("order weight matches JLCPCB's quote page for the fitted board", () => {
     quantity: 5,
   }
   expect(estimateOrderWeightKg({ ...order, assembledQuantity: 0 })).toBe(0.33)
-  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 2 })).toBe(0.967)
-  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 5 })).toBe(1.228)
+  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 2 })).toBe(0.968)
+  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 5 })).toBe(1.23)
 })
 
-test("small assemblies use only a fraction of the shared packing", () => {
-  // tscircuit/fake-web-jlcpcb@75bcded, lib/samples/responses/{initial,final}-
-  // calculation-costs.ts. Compare the incremental weight so the bare-board
-  // rounding in the older quote doesn't affect the comparison.
+test("small-order packing excludes the measured weight of installed parts", () => {
+  // tscircuit/fake-web-jlcpcb@75bcded, initial/final-calculation-costs.
   const order = {
     features: createBoardFeatures({ widthMm: 12, heightMm: 30, numLayers: 2 }),
     quantity: 5,
   }
-  const bare = estimateOrderWeightKg({ ...order, assembledQuantity: 0 })
-  const packed = estimateOrderWeightKg({ ...order, assembledQuantity: 2 })
-  expect(packed - bare).toBeCloseTo((172.78 - 126) / 1000, 2)
+  const bare = estimateOrderWeightGrams({ ...order, assembledQuantity: 0 })
+  const packed = estimateOrderWeightGrams({ ...order, assembledQuantity: 2 })
+  expect(packed.packagingGrams - bare.packagingGrams).toBeCloseTo(
+    172.7351 - 126 - 4.3551,
+    4,
+  )
 })
 
 test("weight scales with dimensions, thickness and quantities across service changes", () => {
@@ -213,4 +213,27 @@ test("the quote states which destination its taxes are for", () => {
   expect(otherAddress.destination.note).toMatchInlineSnapshot(
     `"Shipping and taxes assume delivery to the United States with duties paid: 35% import duties and 7.25% sales tax. Other destinations are not modelled."`,
   )
+})
+
+test.each([
+  { kg: 0.4, dhl: 35.7, ups: 26.19 },
+  { kg: 0.968, dhl: 39.58, ups: 64.68 },
+  { kg: 7.62, dhl: 195.31, ups: 97.75 },
+  { kg: 14.9, dhl: 341.4, ups: 153.45 },
+])("assembled US freight at $kg kg", ({ kg, dhl, ups }) => {
+  const options = estimateShippingOptions({
+    features: createBoardFeatures(),
+    quantity: 5,
+    assembledQuantity: 2,
+    merchandise: { total: 100, lowTotal: 100, highTotal: 100 },
+    selectedCarrier: "ups",
+    shippingWeightKg: kg,
+    salesTaxRate: 0,
+  })
+  expect(
+    options.map(
+      (option) =>
+        option.lineItems.find((item) => item.key === "shipping")?.cost,
+    ),
+  ).toEqual([dhl, ups])
 })
