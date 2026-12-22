@@ -249,6 +249,16 @@ export const estimatedPartBilling = {
   range: { lowFraction: 0.9, highFraction: 1.1 },
 }
 
+// The same five 144.5 × 82 mm boards weighed 330 g bare, 968 g with two
+// assembled and 1,230 g with five assembled. Taking the difference isolates
+// the incremental allowance from the PCB mass and one-time packing.
+const gramsPerAssembly = (1230 - 968) / (5 - 2)
+const economicPacking = {
+  gramsPerMmOfPerimeter: gramsPerAssembly / (2 * (144.5 + 82)),
+  fullPackingGrams: 968 - 330 - 2 * gramsPerAssembly,
+  fullPackingAreaCm2: (2 * 144.5 * 82) / 100,
+}
+
 /**
  * What JLCPCB's checkout adds to the merchandise total for delivery to the US
  * with duties paid (DDP).
@@ -307,25 +317,21 @@ export const landedCostPrices = {
     { kg: 21, dhl: 255.19, ups: 188.12 },
   ] as const,
   /**
-   * US UPS freight alone at checkout for assembled orders. Y98 at 0.968 kg
-   * and NEMA23 Drive at 3.33 kg (2026-12-22) both exceeded the calculator.
-   * Use billed half-kg brackets and rejoin the calculator at the next
-   * higher sampled UPS price.
+   * Y98 UPS checkout (0.968 kg, freight alone) exceeded the public rate.
+   * For assembled shipments, interpolate from this observation back to
+   * the calculator at the 7.62 kg NEMA17 comparison (8 billed kg).
+   * The transition is a heuristic, not a published UPS tariff.
    */
-  assembledUpsFreightBrackets: [
-    { kg: 1, ups: 64.68 },
-    { kg: 3.5, ups: 81.13 },
-  ] as const,
+  assembledUps: {
+    checkout: { kg: 1, ups: 64.68 },
+    resumeCalculatorKg: 8,
+  },
   estimatedShippingRange: { lowFraction: 0.7, highFraction: 1.4 },
   /**
    * Heuristic for billable weight including packing and dimensional weight.
    * Bare 1.6 mm FR4 quotes: 5 × 144.5 × 82 mm at 330 g and 100 × 42.3 ×
    * 42.32 mm at 750 g. The first board gave 968 g with 2 assembled and
    * 1,230 g with 5 assembled, or ~463 g per order plus ~87 g per assembly.
-   *
-   * Economic PCBA: 50 × 56 × 56 mm, 1.6 mm FR4 weighed 3,330 g at
-   * checkout (2026-12-22). After PCB and order packing that's 43.91 g
-   * per assembly at 31.36 cm², versus ~87.4 g at 118.49 cm².
    *
    * Retain the Standard PCBA estimate for larger runs. UPS quoted $153.45
    * for 200 × 42.3 × 42.32 mm on 2026-12-18. The closest US rate ($153.30
@@ -338,7 +344,7 @@ export const landedCostPrices = {
     /** Standard PCBA */
     gramsPerAssembledBoard: 60,
     assemblyGramsPerCm2: 0.228,
-    economic: { gramsPerAssembledBoard: 28.23, assemblyGramsPerCm2: 0.5 },
+    economic: economicPacking,
   },
 }
 

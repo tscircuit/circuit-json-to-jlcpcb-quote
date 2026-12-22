@@ -84,8 +84,58 @@ test("order weight matches JLCPCB's quote page for the fitted board", () => {
     quantity: 5,
   }
   expect(estimateOrderWeightKg({ ...order, assembledQuantity: 0 })).toBe(0.33)
-  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 2 })).toBe(0.968)
-  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 5 })).toBe(1.23)
+  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 2 })).toBe(0.967)
+  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 5 })).toBe(1.228)
+})
+
+test("small assemblies use only a fraction of the shared packing", () => {
+  // tscircuit/fake-web-jlcpcb@75bcded, lib/samples/responses/{initial,final}-
+  // calculation-costs.ts. Compare the incremental weight so the bare-board
+  // rounding in the older quote doesn't affect the comparison.
+  const order = {
+    features: createBoardFeatures({ widthMm: 12, heightMm: 30, numLayers: 2 }),
+    quantity: 5,
+  }
+  const bare = estimateOrderWeightKg({ ...order, assembledQuantity: 0 })
+  const packed = estimateOrderWeightKg({ ...order, assembledQuantity: 2 })
+  expect(packed - bare).toBeCloseTo((172.78 - 126) / 1000, 2)
+})
+
+test("weight scales with dimensions, thickness and quantities across service changes", () => {
+  const weight = (
+    widthMm: number,
+    heightMm: number,
+    quantity: number,
+    assembledQuantity: number,
+    thicknessMm = 1.6,
+  ) =>
+    estimateOrderWeightKg({
+      features: createBoardFeatures({ widthMm, heightMm, thicknessMm }),
+      quantity,
+      assembledQuantity,
+    })
+  for (const [width, height] of [
+    [25, 40],
+    [48, 72],
+    [150, 150],
+    [35, 200],
+  ] as const) {
+    expect(weight(width, height, 20, 10)).toBe(weight(height, width, 20, 10))
+    expect(weight(width + 5, height, 20, 10)).toBeGreaterThan(
+      weight(width, height, 20, 10),
+    )
+    expect(weight(width, height, 20, 10)).toBeGreaterThan(
+      weight(width, height, 20, 10, 0.8),
+    )
+    for (let count = 1; count <= 60; count++) {
+      expect(weight(width, height, count + 1, count + 1)).toBeGreaterThan(
+        weight(width, height, count, count),
+      )
+      expect(weight(width, height, 60, count)).toBeGreaterThanOrEqual(
+        weight(width, height, 60, count - 1),
+      )
+    }
+  }
 })
 
 // US calculator observations, 2026-12-20. Test both sides of the rate
