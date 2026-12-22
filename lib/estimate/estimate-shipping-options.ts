@@ -1,5 +1,10 @@
 import { landedCostPrices } from "../jlcpcb-price-table"
-import type { QuoteLineItem, ShippingCarrier, ShippingOption } from "../types"
+import type {
+  AssemblyType,
+  QuoteLineItem,
+  ShippingCarrier,
+  ShippingOption,
+} from "../types"
 import { createQuoteLineItem, roundToCents } from "./create-quote-line-item"
 import { sumLineItems } from "./estimate-assembly-option"
 import { estimateFreight } from "./estimate-freight"
@@ -12,6 +17,7 @@ import { formatPercent } from "./format-percent"
 const CARRIERS: ShippingCarrier[] = ["dhl", "ups"]
 
 interface ShippedOrder extends WeightInputs {
+  assembly: AssemblyType
   /** JLCPCB's "Merchandise Total" and its range */
   merchandise: { total: number; lowTotal: number; highTotal: number }
   selectedCarrier: ShippingCarrier
@@ -37,8 +43,8 @@ const estimateShippingLineItem = (
       confidence: "quoted",
     })
   }
-  const assembled = order.assembledQuantity > 0 && order.assembly !== "none"
-  const cost = estimateFreight(carrier, order.weightKg, assembled)
+  const assembly = order.assembledQuantity ? order.assembly : "none"
+  const cost = estimateFreight(carrier, order.weightKg, assembly)
   const range = landedCostPrices.estimatedShippingRange
   return createQuoteLineItem({
     category: "shipping_and_taxes",

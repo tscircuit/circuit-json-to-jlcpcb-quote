@@ -252,9 +252,9 @@ export const estimatedPartBilling = {
 // The 144.5 × 82 mm order weighed 330 g bare, 968 g with two boards
 // populated and 1,230 g with five. The fixed portion is shared packing.
 const gramsPerAssembly = (1230 - 968) / (5 - 2)
-const maxInsertGrams = 968 - 330 - 2 * gramsPerAssembly
+const sharedInsertGrams = 968 - 330 - 2 * gramsPerAssembly
 const referenceAreaCm2 = (144.5 * 82) / 100
-const insertGramsPerCm2 = maxInsertGrams / (2 * referenceAreaCm2)
+const insertGramsPerCm2 = sharedInsertGrams / (2 * referenceAreaCm2)
 
 // tscircuit/fake-web-jlcpcb@75bcded, initial/final-calculation-costs:
 // two 12 × 30 mm assemblies added 46.7351 g including 4.3551 g of parts.
@@ -320,35 +320,39 @@ export const landedCostPrices = {
     { kg: 20, dhl: 444.18, ups: 186.05 },
     { kg: 21, dhl: 255.19, ups: 188.12 },
   ] as const,
-  // Freight alone in USD. Y98 weighed 0.968 kg. Y63's 0.5 kg bracket
-  // is estimated from its dimensions and assembly count. The 200-board
-  // NEMA17 quote had no scale weight. Its closest calculator rate was at
-  // 15 billed kg. This inference is used for freight only.
-  assembledFreight: {
-    dhl: {
-      resumeCalculatorKg: 2.5,
-      checkouts: [
-        { kg: 0.5, usd: 35.7 }, // Y63
-        { kg: 1, usd: 39.58 }, // Y98
-      ],
-    },
-    ups: {
-      resumeCalculatorKg: 8,
-      checkouts: [
-        { kg: 1, usd: 64.68 }, // Y98
-        { kg: 15, usd: 153.45 }, // NEMA17
-      ],
-    },
+  // US DDP freight only, excluding tax, duty and disbursement fees.
+  // Use DHL checkout rates through 2.5 kg, then interpolate to
+  // 4.5 kg. The 3 kg calculator price is below the 2.5 kg checkout.
+  assembledDhl: {
+    resumeCalculatorKg: 4.5,
+    checkouts: [
+      { kg: 0.5, usd: 35.7 }, // Y63, bracket inferred
+      { kg: 1, usd: 39.58 }, // Y98, 0.968 kg
+      { kg: 2.5, usd: 55.91 }, // December order, 2.43 kg
+    ],
   } as const,
+  // Estimated UPS checkout premium over the calculator in USD. Use Y98
+  // (64.68 - 31.20) as the Economic baseline. The two Standard orders
+  // at 1.67 and 4.40 kg give a mean premium of
+  // ((80.15 - 42.52) + (100.09 - 61.17)) / 2, rounded to cents.
+  upsFreightAdjustment: {
+    economic: 33.48,
+    standard: 38.28,
+  },
   estimatedShippingRange: { lowFraction: 0.7, highFraction: 1.4 },
   weight: {
     // Bare 1.6 mm FR4 quotes: 5 × 144.5 × 82 mm at 330 g and
     // 100 × 42.3 × 42.32 mm at 750 g.
     packagingGrams: 122,
     bareGramsPerCm2PerMm: 0.219,
-    maxInsertGrams,
     insertGramsPerCm2,
     wrapGramsPerMm,
+    // December order history, 1.6 mm FR4. After subtracting PCB and
+    // estimated part mass, the increase from 5 to 50 assemblies at
+    // 42.3 × 42.32 mm (0.38 to 2.43 kg) gives 0.222 g/mm per extra board.
+    // The 50-board 70 × 70 mm order (4.40 kg) gives 0.219 g/mm.
+    smallBatchQuantity: 5,
+    extraBoardWrapGramsPerMm: 0.22,
     // For direct weight estimates without a BOM, use the residual mass
     // per unit area of the larger reference board.
     missingBomGramsPerCm2:

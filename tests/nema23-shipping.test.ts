@@ -75,3 +75,18 @@ test("weight overrides use the carrier bracket and freight overrides win", () =>
   expect(freight({ shippingCost: checkout.ups })).toBe(checkout.ups)
   expect(freight({ shippingCost: 0 })).toBe(0)
 })
+
+test("crossing the Economic limit adds one board's weight", () => {
+  const at = (quantity: number) =>
+    quoteNema23({ quantity, assembledQuantity: quantity })
+  const before = at(49)
+  const last = at(50)
+  const next = at(51)
+  expect(last.order.assembly).toBe("economic")
+  expect(next.order.assembly).toBe("standard")
+  const weight = (quote: ReturnType<typeof at>) =>
+    quote.shippingOptions[0]!.weightKg
+  const increment = weight(next) - weight(last)
+  expect(increment).toBeGreaterThan(0)
+  expect(increment).toBeCloseTo(weight(last) - weight(before), 2)
+})

@@ -58,7 +58,7 @@ test("only the populated boards carry parts, regardless of billing minimums", ()
   )
 })
 
-test("the service affects packing independently of the PCB and component weights", () => {
+test("switching assembly service alone does not change billable weight", () => {
   const bom = [createPricedBomLine()]
   const economic = estimateOrderWeightGrams({
     ...order,
@@ -70,7 +70,5 @@ test("the service affects packing independently of the PCB and component weights
     bom,
     assembly: "standard",
   })
-  expect(economic.packagingGrams).toBeLessThan(standard.packagingGrams)
-  expect(economic.componentGrams).toBe(standard.componentGrams)
-  expect(economic.pcbGrams).toBe(standard.pcbGrams)
+  expect(economic).toEqual(standard)
 })

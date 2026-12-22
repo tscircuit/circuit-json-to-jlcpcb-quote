@@ -74,22 +74,23 @@ carriers. Otherwise `estimateOrderWeightGrams` returns three estimates.
   `part.weightGrams` when available, then package, category or reference
   prefix, and finally 0.1 g for an unknown part. Without a BOM the direct
   weight helper estimates component weight from populated board area.
-- **Packaging** includes the base parcel plus wrapping and inserts for
-  populated boards. Two [recorded quotes](https://github.com/tscircuit/fake-web-jlcpcb/tree/75bcded/lib/samples/responses)
-  for a 12 × 30 mm board and a 144.5 × 82 mm order at two assembly counts
-  inform this allowance. The model assumes Economic boards share an insert
-  and Standard boards have separate inserts. Changing services can increase
-  billable weight substantially.
+- **Packaging** includes a base parcel, a shared allowance based on board
+  area, and wrapping based on each populated board's perimeter. The first
+  five use a rate derived from [small-order quotes](https://github.com/tscircuit/fake-web-jlcpcb/tree/75bcded/lib/samples/responses).
+  Additional boards use a rate estimated from two 50-board orders.
+  Switching PCBA service alone does not change the estimated billable weight.
 
 The offline rates come from the [JLCPCB shipping calculator](https://jlcpcb.com/shipping)
 for the US on December 20, 2026. The estimator rounds up to half kilograms
 through 20 kg and interpolates missing price brackets for each carrier. Above
 20 kg it uses whole kilograms and bulk rates.
 
-For assembled orders, the estimator interpolates between checkout samples
-and the calculator rates. Y98 weighed 0.968 kg. The 0.5 kg DHL bracket for
-Y63 and the 15 kg UPS bracket for the 200-board NEMA17 order are inferred.
-Freight prices never enter the weight calculation. Confirm both at checkout.
+For assembled boards, DHL uses checkout samples through 2.5 kg and returns
+to calculator rates at 4.5 kg. The lightest sample (Y63) has an inferred
+0.5 kg bracket. From 1 billed kg, UPS adds an estimated checkout premium
+to the calculator rate. The Economic estimate uses one checkout and the
+Standard estimate uses the average difference on two orders. The sample
+is small, particularly for heavier parcels. Confirm freight at checkout.
 
 The model adds import duties (35% of merchandise), a carrier disbursement fee
 and sales tax (`salesTaxRate` times merchandise) separately. The default

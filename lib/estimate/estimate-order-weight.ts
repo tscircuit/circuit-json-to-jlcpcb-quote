@@ -1,7 +1,6 @@
 import { landedCostPrices } from "../jlcpcb-price-table"
 import type { AssemblyType, BoardFeatures, PricedBomLine } from "../types"
 import { estimateComponentGramsPerBoard } from "./estimate-component-weight"
-import { getEconomicUnavailableReasons } from "./select-assembly-type"
 
 export interface WeightInputs {
   features: BoardFeatures
@@ -13,25 +12,20 @@ export interface WeightInputs {
 
 const { weight } = landedCostPrices
 
-/** Additional wrapping and inserts for populated boards only. */
+/** JLCPCB's billable packing allowance, estimated independently of service. */
 const estimatePackingGrams = (order: WeightInputs, boardAreaCm2: number) => {
-  const { features, assembledQuantity, assembly } = order
+  const { features, assembledQuantity } = order
   const perimeterMm = 2 * (features.widthMm + features.heightMm)
-  const wrapping = weight.wrapGramsPerMm * perimeterMm * assembledQuantity
-  // Economic boards share an insert. Assume separate inserts for Standard PCBA.
-  const standard = assembly
-    ? assembly === "standard"
-    : getEconomicUnavailableReasons({
-        features,
-        assembledQuantity,
-        bom: order.bom ?? [],
-      }).length > 0
-  const inserts = standard ? assembledQuantity : 1
-  const insertGrams = Math.min(
-    inserts * weight.maxInsertGrams,
-    boardAreaCm2 * assembledQuantity * weight.insertGramsPerCm2,
-  )
-  return wrapping + insertGrams
+  const firstBoards = Math.min(assembledQuantity, weight.smallBatchQuantity)
+  const extraBoards = assembledQuantity - firstBoards
+  const wrapping =
+    perimeterMm *
+    (firstBoards * weight.wrapGramsPerMm +
+      extraBoards * weight.extraBoardWrapGramsPerMm)
+  // The two- and five-board quotes share the same area allowance.
+  const inserts =
+    boardAreaCm2 * Math.min(assembledQuantity, 2) * weight.insertGramsPerCm2
+  return wrapping + inserts
 }
 
 /** The three terms are independent. Keep fractional grams until the final sum. */

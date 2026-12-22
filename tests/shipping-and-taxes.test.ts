@@ -28,6 +28,7 @@ const replayCheckout = (checkout: {
     features: createBoardFeatures({ widthMm: 144.5, heightMm: 82 }),
     quantity: 5,
     assembledQuantity: 2,
+    assembly: "economic",
     merchandise,
     selectedCarrier: checkout.carrier,
     shippingCost: checkout.shippingCost,
@@ -218,13 +219,16 @@ test("the quote states which destination its taxes are for", () => {
 test.each([
   { kg: 0.4, dhl: 35.7, ups: 26.19 },
   { kg: 0.968, dhl: 39.58, ups: 64.68 },
-  { kg: 7.62, dhl: 195.31, ups: 97.75 },
-  { kg: 14.9, dhl: 341.4, ups: 153.45 },
-])("assembled US freight at $kg kg", ({ kg, dhl, ups }) => {
+  { kg: 2.43, dhl: 55.91, ups: 77.23 },
+  { kg: 2.501, dhl: 59.96, ups: 78.45 },
+  { kg: 7.62, dhl: 195.31, ups: 131.23 },
+  { kg: 14.9, dhl: 341.4, ups: 186.78 },
+])("Economic PCBA US freight at $kg kg", ({ kg, dhl, ups }) => {
   const options = estimateShippingOptions({
     features: createBoardFeatures(),
     quantity: 5,
     assembledQuantity: 2,
+    assembly: "economic",
     merchandise: { total: 100, lowTotal: 100, highTotal: 100 },
     selectedCarrier: "ups",
     shippingWeightKg: kg,
