@@ -67,14 +67,23 @@ If you have JLCPCB's checkout breakdown, pass **only the freight line** as
 carrier. An all-in amount would count duties and fees twice.
 
 Otherwise the estimator uses `shippingWeightKg` (`--weight`) for both carriers.
-If omitted, it estimates billable weight from board volume, assembled area,
-quantities and packing allowances. This is a rough estimate, especially for
-bulky components. Use the weight shown by JLCPCB when available.
+If omitted, it estimates billable weight from the volume of all PCBs and adds
+packing and component allowances for the assembled boards. The Economic PCBA
+estimate uses weights from two board sizes. The Standard PCBA estimate relies
+on a larger order with weight inferred from freight. Use the weight shown by
+JLCPCB when available, especially for bulky components.
 
 The offline rates come from the [JLCPCB shipping calculator](https://jlcpcb.com/shipping)
 for the US on December 20, 2026. The estimator rounds up to half kilograms
 through 20 kg and interpolates missing price brackets for each carrier. Above
-20 kg it uses whole kilograms and bulk rates. Confirm the price at checkout.
+20 kg it uses whole kilograms and bulk rates.
+
+For assembled orders, UPS checkout prices were higher than the calculator
+for two light parcels. The estimate uses $64.68 at 1 billed kg and $81.13
+at 3.5 billed kg, then interpolates to the calculator's $97.75 at 8 kg.
+The second checkout on December 22, 2026 quoted 3.33 kg for 50 fully
+assembled 56 × 56 × 1.6 mm boards. These are estimates for other orders.
+Confirm the price at checkout.
 
 The model adds import duties (35% of merchandise), a carrier disbursement fee
 and sales tax (`salesTaxRate` times merchandise) separately. The default

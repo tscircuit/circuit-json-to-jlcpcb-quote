@@ -84,8 +84,8 @@ test("order weight matches JLCPCB's quote page for the fitted board", () => {
     quantity: 5,
   }
   expect(estimateOrderWeightKg({ ...order, assembledQuantity: 0 })).toBe(0.33)
-  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 2 })).toBe(0.967)
-  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 5 })).toBe(1.228)
+  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 2 })).toBe(0.968)
+  expect(estimateOrderWeightKg({ ...order, assembledQuantity: 5 })).toBe(1.23)
 })
 
 // US calculator observations, 2026-12-20. Test both sides of the rate

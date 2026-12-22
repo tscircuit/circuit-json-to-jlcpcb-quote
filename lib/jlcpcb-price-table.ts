@@ -17,7 +17,7 @@
  */
 import type { LayerCount } from "./types"
 
-export const JLCPCB_PRICE_TABLE_VERSION = "2026-12-20"
+export const JLCPCB_PRICE_TABLE_VERSION = "2026-12-22"
 
 /** What the order form is taken to say when the caller does not */
 export const orderDefaults = {
@@ -306,6 +306,16 @@ export const landedCostPrices = {
     { kg: 20, dhl: 444.18, ups: 186.05 },
     { kg: 21, dhl: 255.19, ups: 188.12 },
   ] as const,
+  /**
+   * US UPS freight alone at checkout for assembled orders. Y98 at 0.968 kg
+   * and NEMA23 Drive at 3.33 kg (2026-12-22) both exceeded the calculator.
+   * Use billed half-kg brackets and rejoin the calculator at the next
+   * higher sampled UPS price.
+   */
+  assembledUpsFreightBrackets: [
+    { kg: 1, ups: 64.68 },
+    { kg: 3.5, ups: 81.13 },
+  ] as const,
   estimatedShippingRange: { lowFraction: 0.7, highFraction: 1.4 },
   /**
    * Heuristic for billable weight including packing and dimensional weight.
@@ -313,17 +323,22 @@ export const landedCostPrices = {
    * 42.32 mm at 750 g. The first board gave 968 g with 2 assembled and
    * 1,230 g with 5 assembled, or ~463 g per order plus ~87 g per assembly.
    *
-   * Split that allowance into a fixed and an area-dependent term. For the
-   * smaller board, UPS quoted $153.45 for 200 on 2026-12-18. The closest
-   * US rate ($153.30 at 15 billed kg) suggests ~64 g per assembly.
-   * That second point is inferred from freight, not a measured weight.
+   * Economic PCBA: 50 × 56 × 56 mm, 1.6 mm FR4 weighed 3,330 g at
+   * checkout (2026-12-22). After PCB and order packing that's 43.91 g
+   * per assembly at 31.36 cm², versus ~87.4 g at 118.49 cm².
+   *
+   * Retain the Standard PCBA estimate for larger runs. UPS quoted $153.45
+   * for 200 × 42.3 × 42.32 mm on 2026-12-18. The closest US rate ($153.30
+   * at 15 billed kg) suggests ~64 g per assembly, inferred from freight.
    */
   weight: {
     packagingGrams: 122,
     bareGramsPerCm2PerMm: 0.219,
     assemblyPackagingGrams: 463,
+    /** Standard PCBA */
     gramsPerAssembledBoard: 60,
     assemblyGramsPerCm2: 0.228,
+    economic: { gramsPerAssembledBoard: 28.23, assemblyGramsPerCm2: 0.5 },
   },
 }
 

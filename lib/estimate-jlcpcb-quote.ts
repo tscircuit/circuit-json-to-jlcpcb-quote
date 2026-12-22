@@ -101,6 +101,7 @@ export const estimateJlcpcbQuote = (order: {
   const isDefaultSalesTaxRate = options.salesTaxRate === undefined
   const shippingOptions = estimateShippingOptions({
     features,
+    assembly,
     quantity,
     assembledQuantity,
     merchandise,

@@ -27,7 +27,7 @@ test("tsci quote estimate --quantity 100 --assembled 100 on the NEMA17 driver", 
   expect(quote.summary.grandTotal.total).toBe(quote.grandTotal)
   const [summary] = formatJlcpcbQuote(quote).split("\n\nDETAILS\n")
   expect(summary).toMatchInlineSnapshot(`
-    "JLCPCB estimate (prices as of 2026-12-20, USD, delivery to the US with duties paid)
+    "JLCPCB estimate (prices as of 2026-12-22, USD, delivery to the US with duties paid)
     Board: 42.3 x 42.32 mm, 4 layers, 1.6mm fr4, hasl_lead_free
     Vias: 127, smallest 0.3/0.5 mm
 

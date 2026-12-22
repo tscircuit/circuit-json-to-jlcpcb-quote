@@ -72,6 +72,24 @@ test("generates the same fabrication bundle as the tscircuit export", async () =
   )
 })
 
+test("an inner copper pour with the NEMA23 mask flag generates copper only", async () => {
+  const files = await convertCircuitJsonToFabricationFiles([
+    ...loadRp2040Board(),
+    {
+      type: "pcb_copper_pour",
+      pcb_copper_pour_id: "inner_plane",
+      layer: "inner1",
+      shape: "rect",
+      center: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+      covered_with_solder_mask: false,
+    },
+  ])
+  expect(files["In1_Cu.gbr"]).toContain("G36")
+  expect(files["In1_Mask.gbr"]).toBeUndefined()
+})
+
 test("refuses to quote when parts cannot be priced", async () => {
   await expect(
     convertCircuitJsonToJlcpcbQuote({
@@ -643,7 +661,7 @@ test("the quote for a board, as returned to callers such as the CLI", async () =
         "quantity": 5,
         "surfaceFinish": "hasl_lead_free",
       },
-      "priceTableVersion": "2026-12-20",
+      "priceTableVersion": "2026-12-22",
       "shippingOptions": [
         {
           "carrier": "dhl",
@@ -657,7 +675,7 @@ test("the quote for a board, as returned to callers such as the CLI", async () =
               "cost": 31.77,
               "highCost": 44.48,
               "key": "shipping",
-              "label": "Est. freight only, DHL Express (DDP) 0.907kg",
+              "label": "Est. freight only, DHL Express (DDP) 0.758kg",
               "lowCost": 22.24,
               "note": "Duties, fees and taxes are listed separately. Confirm freight at checkout.",
             },
@@ -693,22 +711,22 @@ test("the quote for a board, as returned to callers such as the CLI", async () =
           "lowTotal": 44.06,
           "service": "DHL Express (DDP)",
           "total": 53.81,
-          "weightKg": 0.907,
+          "weightKg": 0.758,
         },
         {
           "carrier": "ups",
-          "grandTotal": 83.44,
-          "highGrandTotal": 96.63,
-          "highTotal": 62.85,
+          "grandTotal": 116.92,
+          "highGrandTotal": 143.5,
+          "highTotal": 109.72,
           "lineItems": [
             {
               "category": "shipping_and_taxes",
               "confidence": "heuristic",
-              "cost": 31.2,
-              "highCost": 43.68,
+              "cost": 64.68,
+              "highCost": 90.55,
               "key": "shipping",
-              "label": "Est. freight only, UPS Express Saver (DDP) 0.907kg",
-              "lowCost": 21.84,
+              "label": "Est. freight only, UPS Express Saver (DDP) 0.758kg",
+              "lowCost": 45.28,
               "note": "Duties, fees and taxes are listed separately. Confirm freight at checkout.",
             },
             {
@@ -739,11 +757,11 @@ test("the quote for a board, as returned to callers such as the CLI", async () =
               "lowCost": 2.83,
             },
           ],
-          "lowGrandTotal": 73.36,
-          "lowTotal": 40.58,
+          "lowGrandTotal": 96.8,
+          "lowTotal": 64.02,
           "service": "UPS Express Saver (DDP)",
-          "total": 50.16,
-          "weightKg": 0.907,
+          "total": 83.64,
+          "weightKg": 0.758,
         },
       ],
       "summary": {
@@ -798,7 +816,7 @@ test("the quote for a board, as returned to callers such as the CLI", async () =
           {
             "highTotal": 44.48,
             "key": "shipping",
-            "label": "Est. freight only, DHL Express (DDP) 0.907kg",
+            "label": "Est. freight only, DHL Express (DDP) 0.758kg",
             "lowTotal": 22.24,
             "note": "Duties, fees and taxes are listed separately. Confirm freight at checkout.",
             "perBoard": 6.35,
