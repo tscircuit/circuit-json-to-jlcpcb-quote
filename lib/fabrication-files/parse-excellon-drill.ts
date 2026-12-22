@@ -13,6 +13,8 @@ const TOOL_DEFINITION = /^T(\d+)C([\d.]+)/
 const TOOL_SELECTION = /^T(\d+)$/
 const HIT = /^X(-?[\d.]+)Y(-?[\d.]+)/
 const SLOT_END = /^G85X(-?[\d.]+)Y(-?[\d.]+)/
+const KICAD_FIXED_FORMAT =
+  /^;\s*FORMAT=\{(\d):(\d)\s*\/\s*absolute\s*\/\s*(?:metric|inch)\s*\/\s*(suppress leading zeros|suppress trailing zeros|keep zeros)\}/im
 const MM_PER_INCH = 25.4
 
 /** Read the drill hits of an Excellon file. A slot counts as one hit. */
@@ -21,6 +23,23 @@ export const parseExcellonDrill = (drillText: string): DrillHit[] => {
   const hits: DrillHit[] = []
   let mmPerUnit = 1
   let selectedDiameterMm = 0
+
+  // LZ/TZ alone does not declare a precision. Keep unmarked files in plain units.
+  const format = drillText.match(KICAD_FIXED_FORMAT)
+  const decimals = Number(format?.[2] ?? 0)
+  const scale = 10 ** decimals
+  const paddedWidth =
+    format?.[3]?.toLowerCase() === "suppress trailing zeros"
+      ? Number(format[1]) + decimals
+      : 0
+
+  const coordinateMm = (text: string) => {
+    if (!format || text.includes(".")) return Number(text) * mmPerUnit
+    // The sign is outside the fixed-width digit field.
+    const width = paddedWidth + (text.startsWith("-") ? 1 : 0)
+    return (Number(text.padEnd(width, "0")) / scale) * mmPerUnit
+  }
+
   for (const rawLine of drillText.split("\n")) {
     const line = rawLine.trim()
     if (line === "INCH" || line.startsWith("INCH,")) mmPerUnit = MM_PER_INCH
@@ -51,8 +70,8 @@ export const parseExcellonDrill = (drillText: string): DrillHit[] => {
       hits.push({
         ...slotStart,
         slotEnd: {
-          x: Number(slotEnd[1]) * mmPerUnit,
-          y: Number(slotEnd[2]) * mmPerUnit,
+          x: coordinateMm(slotEnd[1]!),
+          y: coordinateMm(slotEnd[2]!),
         },
       })
       continue
@@ -64,8 +83,8 @@ export const parseExcellonDrill = (drillText: string): DrillHit[] => {
     }
     hits.push({
       diameterMm: selectedDiameterMm,
-      x: Number(hit[1]) * mmPerUnit,
-      y: Number(hit[2]) * mmPerUnit,
+      x: coordinateMm(hit[1]!),
+      y: coordinateMm(hit[2]!),
       slotEnd: null,
     })
   }
