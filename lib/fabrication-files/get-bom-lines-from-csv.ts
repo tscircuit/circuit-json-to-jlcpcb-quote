@@ -2,14 +2,14 @@ import type { BomLine, LcscPartNumber } from "../types"
 import { getPassiveLookup } from "./get-passive-lookup"
 import { parseCsvRows } from "./parse-csv-rows"
 
-/** Part number, or comment + footprint for rows without one */
+/** Part number, or the descriptive fields that determine the lookup. */
 type BomGroupKey = string
 
 const LCSC_PART_NUMBER = /^C\d+$/i
 
 /**
  * Group the rows of a JLCPCB BOM CSV into lines. Rows sharing a part number
- * (or, lacking one, the same comment and footprint) share a line.
+ * (or, lacking one, the same comment, value and footprint) share a line.
  */
 export const getBomLinesFromCsv = (bomCsv: string): BomLine[] => {
   const linesByGroup = new Map<BomGroupKey, BomLine>()
@@ -25,7 +25,10 @@ export const getBomLinesFromCsv = (bomCsv: string): BomLine[] => {
       ""
     ).trim()
     const comment = bomRow.Comment || bomRow.Value || ""
-    const groupKey: BomGroupKey = partNumber || `${comment}:${bomRow.Footprint}`
+    // getPassiveLookup prefers Value, even when Comment is a generic label.
+    const groupKey: BomGroupKey = partNumber
+      ? `part:${partNumber}`
+      : JSON.stringify([comment, bomRow.Value || comment, bomRow.Footprint])
     const existingLine = linesByGroup.get(groupKey)
     if (existingLine) {
       linesByGroup.set(groupKey, {
