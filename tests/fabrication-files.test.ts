@@ -37,3 +37,65 @@ test("bottom paste away from any pin is reported", () => {
     "1 paste openings on the bottom are not on a through-hole pin and no parts are placed there; not counted as joints",
   ])
 })
+
+test("separate KiCad position files count both sides regardless of file order", () => {
+  const { "pick_and_place.csv": _, ...board } = createFiles(
+    "X8000000Y2000000D03*",
+  )
+  board["bom.csv"] += "R1,,10k,0402,C25744\n"
+  const header = "Ref,Val,Package,PosX,PosY,Rot,Side\n"
+  const top = "J1,Header,PinHeader,5,5,0,top\n"
+  const bottom = "R1,10k,0402,8,2,0,bottom\n"
+  const topFile = { "board-top-pos.csv": header + top }
+  const bottomFile = { "board-bottom-pos.csv": header + bottom }
+  const combined = getQuoteInputsFromFabricationFiles({
+    ...board,
+    "board-all-pos.csv": header + top + bottom,
+  })
+  expect(combined.features.sidesWithComponents).toEqual(["top", "bottom"])
+  expect(combined.features.smtJointsPerBoard).toBe(2)
+  expect(combined.warnings).toEqual([])
+  for (const files of [
+    { ...topFile, ...bottomFile },
+    { ...bottomFile, ...topFile },
+  ]) {
+    expect(getQuoteInputsFromFabricationFiles({ ...board, ...files })).toEqual(
+      combined,
+    )
+  }
+})
+
+test("an empty placement file does not hide parts in another file", () => {
+  const board = {
+    ...createFiles("X8000000Y2000000D03*"),
+    "pick_and_place.csv": " \n",
+  }
+  const { features } = getQuoteInputsFromFabricationFiles({
+    ...board,
+    "board-bottom-pos.csv": "Ref,Side\nJ1,bottom\n",
+  })
+  expect(features.sidesWithComponents).toEqual(["bottom"])
+  expect(features.smtJointsPerBoard).toBe(1)
+  expect(() => getQuoteInputsFromFabricationFiles(board)).toThrow(
+    "The bundle has a BOM but no pick-and-place CSV",
+  )
+})
+
+test("unrelated CSVs matching pos do not become placement files", () => {
+  const { "bom.csv": bom, ...files } = createFiles("X5000000Y5000000D03*")
+  const { features } = getQuoteInputsFromFabricationFiles({
+    "position-sensor-bom.csv": bom,
+    ...files,
+    "postage.csv": "Item,Cost\nbox,3\n",
+  })
+  expect(features.sidesWithComponents).toEqual(["top"])
+})
+
+test("a bad side in the second placement file is still reported", () => {
+  expect(() =>
+    getQuoteInputsFromFabricationFiles({
+      ...createFiles("X5000000Y5000000D03*"),
+      "board-bottom-pos.csv": "Ref,Side\nR1,unknown\n",
+    }),
+  ).toThrow("R1 has no top/bottom layer")
+})
