@@ -83,16 +83,17 @@ export const getQuoteInputsFromFabricationFiles = (
   )
   const bomCsv = findFabricationFile(files, fabricationFilePatterns.bom)
   const bom = bomCsv === undefined ? [] : getBomLinesFromCsv(bomCsv)
-  const pickAndPlaceCsv = findFabricationFile(
+  // KiCad can export one position CSV per side. Parse each header separately.
+  const pickAndPlaceCsvs = findFabricationFiles(
     files,
     fabricationFilePatterns.pickAndPlace,
-  )?.trim()
-  if (bom.length > 0 && !pickAndPlaceCsv) {
+  )
+    .map(({ content }) => content.trim())
+    .filter(Boolean)
+  if (bom.length > 0 && pickAndPlaceCsvs.length === 0) {
     throw new Error("The bundle has a BOM but no pick-and-place CSV")
   }
-  const sidesWithComponents = pickAndPlaceCsv
-    ? getSidesWithComponents(pickAndPlaceCsv)
-    : []
+  const sidesWithComponents = getSidesWithComponents(...pickAndPlaceCsvs)
 
   const topPasteOpenings = countPasteOpenings(
     files,
