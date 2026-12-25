@@ -168,6 +168,32 @@ test.each([
   ])
 })
 
+test.each(["shippingCost", "shippingWeightKg", "salesTaxRate"] as const)(
+  "rejects negative and non-finite %s before returning a quote",
+  (field) => {
+    for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() =>
+        estimateJlcpcbQuote({
+          features: createBoardFeatures(),
+          bom: [],
+          options: { [field]: value },
+        }),
+      ).toThrow(field)
+    }
+  },
+)
+
+test("zero freight and tax overrides are not replaced by estimates", () => {
+  const quote = estimateJlcpcbQuote({
+    features: createBoardFeatures(),
+    bom: [],
+    options: { carrier: "dhl", shippingCost: 0, salesTaxRate: 0 },
+  })
+  const dhl = quote.shippingOptions.find((option) => option.carrier === "dhl")
+  expect(dhl?.lineItems.find((item) => item.key === "shipping")?.cost).toBe(0)
+  expect(dhl?.lineItems.find((item) => item.key === "sales_tax")?.cost).toBe(0)
+})
+
 test("an exact UPS freight override still estimates DHL at the supplied weight", () => {
   const quote = estimateJlcpcbQuote({
     features: createBoardFeatures(),

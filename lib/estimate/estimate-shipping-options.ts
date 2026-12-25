@@ -127,6 +127,16 @@ const estimateShippingOption = (
 export const estimateShippingOptions = (
   order: ShippedOrder,
 ): ShippingOption[] => {
+  for (const field of [
+    "shippingCost",
+    "shippingWeightKg",
+    "salesTaxRate",
+  ] as const) {
+    const value = order[field]
+    if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+      throw new Error(`${field} must be a finite, non-negative number`)
+    }
+  }
   const weightKg = order.shippingWeightKg ?? estimateOrderWeightKg(order)
   return CARRIERS.map((carrier) =>
     estimateShippingOption(carrier, { ...order, weightKg }),
