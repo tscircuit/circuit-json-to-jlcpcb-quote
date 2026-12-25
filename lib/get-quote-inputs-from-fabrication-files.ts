@@ -5,7 +5,10 @@ import {
 } from "./fabrication-files/find-fabrication-files"
 import { getBomLinesFromCsv } from "./fabrication-files/get-bom-lines-from-csv"
 import { getSidesWithComponents } from "./fabrication-files/get-sides-with-components"
-import { getViaSizes } from "./fabrication-files/get-via-sizes"
+import {
+  getViaSizes,
+  summarizeCopperLayers,
+} from "./fabrication-files/get-via-sizes"
 import { isOnDrillHit } from "./fabrication-files/is-on-drill-hit"
 import {
   type DrillHit,
@@ -60,10 +63,11 @@ export const getQuoteInputsFromFabricationFiles = (
     fabricationFilePatterns.topCopper.test(copperFile.fileName),
   )
   if (!topCopperFile) throw new Error("No top copper (F_Cu) gerber found")
-  const traceWidthsMm = copperFiles.flatMap((copperFile) => {
-    const { minDrawWidthMm } = summarizeGerber(copperFile.content)
-    return minDrawWidthMm === null ? [] : [minDrawWidthMm]
-  })
+  const copperLayers = summarizeCopperLayers(copperFiles)
+  const traceWidthsMm = copperLayers.flatMap(
+    ({ summary: { minDrawWidthMm } }) =>
+      minDrawWidthMm === null ? [] : [minDrawWidthMm],
+  )
 
   const platedHits: DrillHit[] = []
   const nonPlatedHits: DrillHit[] = []
@@ -120,8 +124,8 @@ export const getQuoteInputsFromFabricationFiles = (
     fabricationFilePatterns.stiffener,
   ).length
   const viaSizes = getViaSizes({
-    viaHits,
-    topCopper: summarizeGerber(topCopperFile.content),
+    drillFiles: findFabricationFiles(files, fabricationFilePatterns.drill),
+    copperLayers,
   })
 
   return {
