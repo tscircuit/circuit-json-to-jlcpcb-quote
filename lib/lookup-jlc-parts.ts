@@ -18,19 +18,26 @@ const resolveBomLines = async (
   const resolutions: BomLineResolution[] = []
   let nextIndex = 0
   let completedLines = 0
+  let stopped = false
   const workerCount = Math.min(lookupRetry.concurrentLookups, bom.length)
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (nextIndex < bom.length) {
+  const worker = async () => {
+    try {
+      while (!stopped && nextIndex < bom.length) {
         const index = nextIndex++
         const line = bom[index]
         if (!line) continue
         resolutions[index] = await resolveBomLine(line, ctx)
+        if (stopped) return
         completedLines++
         ctx.onProgress?.({ completedLines, totalLines: bom.length })
       }
-    }),
-  )
+    } catch (error) {
+      // Other workers may still be waiting on a lookup when this one fails.
+      stopped = true
+      throw error
+    }
+  }
+  await Promise.all(Array.from({ length: workerCount }, worker))
   return resolutions
 }
 
