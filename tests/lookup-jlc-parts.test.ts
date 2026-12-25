@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { lookupJlcParts } from "lib/index"
+import { lookupRetry } from "lib/jlcpcb-price-table"
 import type { BomLine, FetchLike } from "lib/index"
 import {
   createFakeFetch,
@@ -137,6 +138,55 @@ test("a malformed answer throws instead of being treated as not found", async ()
   await expect(lookup([line], brokenFetch)).rejects.toThrow(
     "Unexpected answer from jlcsearch for C7",
   )
+})
+
+test("a failed lookup stops queued lines and late progress", async () => {
+  const bom = Array.from(
+    { length: lookupRetry.concurrentLookups + 2 },
+    (_, i): BomLine => ({
+      ...line,
+      designators: [`U${i + 1}`],
+      requestedJlcPartNumber: `C${i + 1}`,
+    }),
+  )
+  const catalogRequests: string[] = []
+  const progress: number[] = []
+  const fallback = createFakeFetch({})
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const result = lookupJlcParts(bom, {
+    jlcsearchBaseUrl: "https://jlcsearch.test",
+    onProgress: ({ completedLines }) => progress.push(completedLines),
+    fetch: async (url) => {
+      const part = new URL(url).searchParams.get("search")
+      if (part) {
+        catalogRequests.push(part)
+        if (part === "C1") {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ error: "failed" }),
+          }
+        }
+        await pending
+      }
+      return fallback(url)
+    },
+  })
+
+  try {
+    await expect(result).rejects.toThrow(
+      "Unexpected answer from jlcsearch for C1",
+    )
+  } finally {
+    release()
+  }
+  // Drain the in-flight workers' mocked responses before checking the queue.
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(catalogRequests).toHaveLength(lookupRetry.concurrentLookups)
+  expect(progress).toEqual([])
 })
 
 test("keeps catalog mass and category when search supplies the price", async () => {
