@@ -51,6 +51,18 @@ export const getQuoteInputsFromFabricationFiles = (
     throw new Error("No board outline (Edge_Cuts) gerber found")
   }
   const outline = summarizeGerber(outlineGerber)
+  const widthMm = roundToHundredthMm(outline.maxX - outline.minX)
+  const heightMm = roundToHundredthMm(outline.maxY - outline.minY)
+  if (
+    !Number.isFinite(widthMm) ||
+    !Number.isFinite(heightMm) ||
+    widthMm <= 0 ||
+    heightMm <= 0
+  ) {
+    throw new Error(
+      "Board outline (Edge_Cuts) must have finite, positive width and height",
+    )
+  }
 
   const copperFiles = findFabricationFiles(
     files,
@@ -126,8 +138,8 @@ export const getQuoteInputsFromFabricationFiles = (
 
   return {
     features: {
-      widthMm: roundToHundredthMm(outline.maxX - outline.minX),
-      heightMm: roundToHundredthMm(outline.maxY - outline.minY),
+      widthMm,
+      heightMm,
       numLayers: copperFiles.length,
       thicknessMm:
         stiffenerCount > 0
