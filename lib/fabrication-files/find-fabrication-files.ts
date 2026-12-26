@@ -9,7 +9,9 @@ export const fabricationFilePatterns = {
   stiffener: /stiffener/i,
   drill: /\.(drl|xln)$/i,
   nonPlatedDrillName: /npth|nonplated/i,
-  nonPlatedDrillContent: /NonPlated|NPTH/,
+  // A tool attribute only describes its tool, not the entire drill file.
+  nonPlatedDrillContent:
+    /^(?!\s*;\s*#@!\s*TA\.AperFunction,).*(?:NonPlated|NPTH)/m,
   bom: /bom.*\.csv$/i,
   pickAndPlace: /(pick.?and.?place|cpl|pos).*\.csv$/i,
 }
