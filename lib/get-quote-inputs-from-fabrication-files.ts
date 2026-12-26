@@ -71,12 +71,16 @@ export const getQuoteInputsFromFabricationFiles = (
     files,
     fabricationFilePatterns.drill,
   )) {
-    const isNonPlated =
+    const fileIsNonPlated =
       fabricationFilePatterns.nonPlatedDrillName.test(drillFile.fileName) ||
       fabricationFilePatterns.nonPlatedDrillContent.test(drillFile.content)
-    const hits = parseExcellonDrill(drillFile.content)
-    if (isNonPlated) nonPlatedHits.push(...hits)
-    else platedHits.push(...hits)
+    for (const hit of parseExcellonDrill(drillFile.content)) {
+      const isNonPlated = hit.plating
+        ? hit.plating === "NonPlated"
+        : fileIsNonPlated
+      if (isNonPlated) nonPlatedHits.push(hit)
+      else platedHits.push(hit)
+    }
   }
   const viaHits = platedHits.filter(
     (hit) => hit.diameterMm <= fabricationFileRules.maxViaHoleMm,
