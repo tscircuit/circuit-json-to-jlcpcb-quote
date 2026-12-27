@@ -11,8 +11,9 @@ export interface DrillHit {
 
 const TOOL_DEFINITION = /^T(\d+)C([\d.]+)/
 const TOOL_SELECTION = /^T(\d+)$/
-const HIT = /^X(-?[\d.]+)Y(-?[\d.]+)/
-const SLOT_END = /^G85X(-?[\d.]+)Y(-?[\d.]+)/
+// Absolute drill coordinates are modal: either axis may repeat implicitly.
+const POSITION =
+  /^(G85)?(?=[XY])(?:X([+-]?[\d.]+))?(?:Y([+-]?[\d.]+))?(?=\s*(?:$|;|G85))/
 const MM_PER_INCH = 25.4
 
 /** Read the drill hits of an Excellon file. A slot counts as one hit. */
@@ -43,31 +44,24 @@ export const parseExcellonDrill = (drillText: string): DrillHit[] => {
       selectedDiameterMm = diameterMm
       continue
     }
-    // "G85X..Y.." is the far end of a slot whose start is the previous hit.
-    const slotEnd = line.match(SLOT_END)
-    if (slotEnd) {
-      const slotStart = hits.pop()
-      if (!slotStart) throw new Error("Drill file has a slot end with no start")
-      hits.push({
-        ...slotStart,
-        slotEnd: {
-          x: Number(slotEnd[1]) * mmPerUnit,
-          y: Number(slotEnd[2]) * mmPerUnit,
-        },
-      })
+    const position = line.match(POSITION)
+    if (!position) continue
+    const [, isSlotEnd, xText, yText] = position
+    const previous = hits.at(-1)
+    const start = previous?.slotEnd ?? previous
+    const x = xText === undefined ? (start?.x ?? 0) : Number(xText) * mmPerUnit
+    const y = yText === undefined ? (start?.y ?? 0) : Number(yText) * mmPerUnit
+
+    // G85 completes the previous hit rather than drilling a second hole.
+    if (isSlotEnd) {
+      if (!previous) throw new Error("Drill file has a slot end with no start")
+      previous.slotEnd = { x, y }
       continue
     }
-    const hit = line.match(HIT)
-    if (!hit) continue
     if (selectedDiameterMm <= 0) {
       throw new Error("Drill file has a hit before any tool is selected")
     }
-    hits.push({
-      diameterMm: selectedDiameterMm,
-      x: Number(hit[1]) * mmPerUnit,
-      y: Number(hit[2]) * mmPerUnit,
-      slotEnd: null,
-    })
+    hits.push({ diameterMm: selectedDiameterMm, x, y, slotEnd: null })
   }
   return hits
 }
