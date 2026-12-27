@@ -79,7 +79,9 @@ export const getQuoteInputsFromFabricationFiles = (
     else platedHits.push(...hits)
   }
   const viaHits = platedHits.filter(
-    (hit) => hit.diameterMm <= fabricationFileRules.maxViaHoleMm,
+    (hit) =>
+      hit.slotEnd === null &&
+      hit.diameterMm <= fabricationFileRules.maxViaHoleMm,
   )
   const bomCsv = findFabricationFile(files, fabricationFilePatterns.bom)
   const bom = bomCsv === undefined ? [] : getBomLinesFromCsv(bomCsv)
