@@ -16,7 +16,7 @@ const COORDINATE_FORMAT = /^FSLAX\d(\d)Y\d\d/
 const APERTURE_DEFINITION = /^ADD(\d+)([A-Za-z_0-9]+),?([\d.]*)/
 const APERTURE_SELECTION = /^(?:G54)?D(\d{2,})$/
 const OPERATION =
-  /^(?:G0?[123])?(?:X(-?\d+))?(?:Y(-?\d+))?(?:I-?\d+)?(?:J-?\d+)?(?:D0?([123]))?$/
+  /^(?:G0?[123])?(?:X([+-]?\d+))?(?:Y([+-]?\d+))?(?:I[+-]?\d+)?(?:J[+-]?\d+)?(?:D0?([123]))?$/
 const MM_PER_INCH = 25.4
 
 /**
