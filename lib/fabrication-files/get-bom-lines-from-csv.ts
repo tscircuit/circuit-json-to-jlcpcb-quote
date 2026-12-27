@@ -13,11 +13,18 @@ const LCSC_PART_NUMBER = /^C\d+$/i
  */
 export const getBomLinesFromCsv = (bomCsv: string): BomLine[] => {
   const linesByGroup = new Map<BomGroupKey, BomLine>()
+  const seenDesignators = new Set<string>()
   for (const bomRow of parseCsvRows(bomCsv)) {
     const designators = (bomRow.Designator ?? "")
       .split(/[,\s]+/)
       .filter(Boolean)
     if (designators.length === 0) continue
+    for (const designator of designators) {
+      if (seenDesignators.has(designator)) {
+        throw new Error(`Duplicate BOM designator: ${designator}`)
+      }
+      seenDesignators.add(designator)
+    }
     const partNumber = (
       bomRow["JLCPCB Part #"] ??
       bomRow["LCSC Part #"] ??
