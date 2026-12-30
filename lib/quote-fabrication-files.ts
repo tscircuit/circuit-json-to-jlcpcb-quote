@@ -61,7 +61,7 @@ export const quoteFabricationFiles = async (order: {
 }): Promise<JlcpcbQuote> => {
   const options = order.options ?? {}
   validateQuoteOptions(options)
-  const inputs = getQuoteInputsFromFabricationFiles(order.files)
+  const inputs = getQuoteInputsFromFabricationFiles(order.files, options)
   const board = applyBoardOrderForm(inputs.features, order.board ?? {})
   const warnings = [...inputs.warnings, ...board.warnings]
   if (

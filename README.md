@@ -180,6 +180,9 @@ they are read from the `pcb_board` element.
 
 A quote that silently leaves something out comes out low, so these throw:
 
+- a nonempty BOM with a missing, empty or header-only pick-and-place CSV.
+  Add placement rows so the estimator can count the populated sides and
+  solder joints, or request bare boards with `assembly: "none"`.
 - a BOM line that cannot be priced (no part number or no matching catalog part).
   Pass `unresolvedParts: "exclude"` to quote without those
   lines. The result lists them in `quote.excludedBomLines`, sets
