@@ -11,14 +11,13 @@
  */
 import { readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
+import { fabricationFilePatterns } from "../lib/fabrication-files/find-fabrication-files"
 import {
   type FabricationFiles,
   formatJlcpcbQuote,
   quoteFabricationFiles,
 } from "../lib/index"
 import { readBoardOrderForm, readQuoteOptions } from "./read-cli-options"
-
-const FABRICATION_FILE = /\.(gbr|g[tb][lpso]|gko|gm1|drl|xln|csv)$/i
 
 const args = process.argv.slice(2)
 const directory = args[0]
@@ -28,7 +27,7 @@ if (!directory || directory.startsWith("--")) {
 }
 const files: FabricationFiles = {}
 for (const relativePath of await readdir(directory, { recursive: true })) {
-  if (!FABRICATION_FILE.test(relativePath)) continue
+  if (!fabricationFilePatterns.supportedExtension.test(relativePath)) continue
   files[basename(relativePath)] = await Bun.file(
     join(directory, relativePath),
   ).text()

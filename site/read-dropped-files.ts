@@ -1,4 +1,5 @@
 import { unzipSync } from "fflate"
+import { fabricationFilePatterns } from "../lib/fabrication-files/find-fabrication-files"
 import {
   type CircuitJson,
   type FabricationFiles,
@@ -16,7 +17,6 @@ export type QuoteInput =
   | { kind: "circuit_json"; circuitJson: CircuitJson; sourceName: string }
   | { kind: "fabrication_files"; files: FabricationFiles; sourceName: string }
 
-const FABRICATION_FILE = /\.(gbr|g[tb][lpso]|gko|gm1|g\d+|drl|xln|csv)$/i
 const CIRCUIT_JSON_FILE = /\.json$/i
 const ZIP_FILE = /\.zip$/i
 
@@ -50,7 +50,7 @@ export const readDroppedFiles = (droppedFiles: DroppedFile[]): QuoteInput => {
     .join(", ")
 
   const fabricationFiles = unpackedFiles.filter((file) =>
-    FABRICATION_FILE.test(file.path),
+    fabricationFilePatterns.supportedExtension.test(file.path),
   )
   if (fabricationFiles.length > 0) {
     const files: FabricationFiles = {}
