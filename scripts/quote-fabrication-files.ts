@@ -11,12 +11,11 @@
  */
 import { readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
-import { fabricationFilePatterns } from "../lib/fabrication-files/find-fabrication-files"
 import {
-  type FabricationFiles,
-  formatJlcpcbQuote,
-  quoteFabricationFiles,
-} from "../lib/index"
+  createFabricationBundle,
+  isFabricationFile,
+} from "../lib/fabrication-files/collect-fabrication-files"
+import { formatJlcpcbQuote, quoteFabricationFiles } from "../lib/index"
 import { readBoardOrderForm, readQuoteOptions } from "./read-cli-options"
 
 const args = process.argv.slice(2)
@@ -25,12 +24,13 @@ if (!directory || directory.startsWith("--")) {
   console.error("usage: bun scripts/quote-fabrication-files.ts <dir> [options]")
   process.exit(1)
 }
-const files: FabricationFiles = {}
+const { files, addFile } = createFabricationBundle()
 for (const relativePath of await readdir(directory, { recursive: true })) {
-  if (!fabricationFilePatterns.supportedExtension.test(relativePath)) continue
-  files[basename(relativePath)] = await Bun.file(
-    join(directory, relativePath),
-  ).text()
+  if (!isFabricationFile(relativePath)) continue
+  addFile(
+    basename(relativePath),
+    await Bun.file(join(directory, relativePath)).text(),
+  )
 }
 const quote = await quoteFabricationFiles({
   files,
