@@ -1,9 +1,10 @@
-import { expect, test } from "bun:test"
+import { expect, mock, test } from "bun:test"
 import {
   getQuoteInputsFromFabricationFiles,
   quoteFabricationFiles,
 } from "lib/index"
 import assert from "node:assert/strict"
+import { createFakeFetch } from "./fixtures/create-fake-fetch"
 
 const gerber = (body: string) => `%FSLAX46Y46*%\n%MOMM*%\n${body}\nM02*\n`
 
@@ -58,4 +59,41 @@ test("placements require a usable BOM unless bare PCBs are requested", async () 
     })
     assert.equal(bare.order.assembly, "none")
   }
+})
+
+test("a BOM needs actual placements before assembly pricing starts", async () => {
+  const { "pick_and_place.csv": positions, ...withoutPositions } =
+    createFiles("")
+  const headerOnly = {
+    ...withoutPositions,
+    "pick_and_place.csv": positions.slice(0, positions.indexOf("\n") + 1),
+  }
+  const fetch = mock(createFakeFetch({}))
+  for (const files of [headerOnly, withoutPositions]) {
+    assert.throws(
+      () => getQuoteInputsFromFabricationFiles(files),
+      /pick-and-place/,
+    )
+    for (const assembly of ["auto", "economic", "standard"] as const) {
+      await assert.rejects(
+        quoteFabricationFiles({ files, options: { assembly, fetch } }),
+        /pick-and-place/,
+      )
+    }
+  }
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test("bare PCBs with a BOM need no pick-and-place file", async () => {
+  const { "pick_and_place.csv": _, ...files } = createFiles("")
+  const fetch = mock(createFakeFetch({}))
+  const bare = await quoteFabricationFiles({
+    files,
+    options: { assembly: "none", fetch },
+  })
+  expect(bare.order.assembly).toBe("none")
+  expect(bare.bom).toEqual([])
+  expect(bare.assemblyTotal).toBe(0)
+  expect(bare.features.holeCount).toBe(2)
+  expect(fetch).not.toHaveBeenCalled()
 })

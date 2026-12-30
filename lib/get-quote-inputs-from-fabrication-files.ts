@@ -13,7 +13,12 @@ import {
 } from "./fabrication-files/parse-excellon-drill"
 import { summarizeGerber } from "./fabrication-files/summarize-gerber"
 import { fabricationFileRules, fabricationPrices } from "./jlcpcb-price-table"
-import type { BoardFeatures, BomLine, FabricationFiles } from "./types"
+import type {
+  BoardFeatures,
+  BomLine,
+  FabricationFiles,
+  JlcpcbQuoteOptions,
+} from "./types"
 
 const roundToHundredthMm = (lengthMm: number) =>
   Math.round(lengthMm * 100) / 100
@@ -40,6 +45,7 @@ const countPasteOpenings = (
  */
 export const getQuoteInputsFromFabricationFiles = (
   files: FabricationFiles,
+  options: Pick<JlcpcbQuoteOptions, "assembly"> = {},
 ): { features: BoardFeatures; bom: BomLine[]; warnings: string[] } => {
   const warnings: string[] = []
 
@@ -87,12 +93,19 @@ export const getQuoteInputsFromFabricationFiles = (
     files,
     fabricationFilePatterns.pickAndPlace,
   )?.trim()
-  if (bom.length > 0 && !pickAndPlaceCsv) {
-    throw new Error("The bundle has a BOM but no pick-and-place CSV")
-  }
   const sidesWithComponents = pickAndPlaceCsv
     ? getSidesWithComponents(pickAndPlaceCsv)
     : []
+  // A header-only CSV cannot tell us which sides to assemble or count joints on.
+  if (
+    options.assembly !== "none" &&
+    bom.length > 0 &&
+    sidesWithComponents.length === 0
+  ) {
+    throw new Error(
+      "The bundle has a BOM but no pick-and-place CSV with placements. Supply placement rows or request bare PCBs.",
+    )
+  }
 
   const topPasteOpenings = countPasteOpenings(
     files,
