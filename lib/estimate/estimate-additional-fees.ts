@@ -10,23 +10,45 @@ interface ReviewedBoard {
   boardCost: number
 }
 
-const needsKelvinTest = (features: BoardFeatures) => {
-  const via = features.smallestVia
+const getVias = (features: BoardFeatures): readonly ViaSize[] =>
+  features.viaSizes ?? (features.smallestVia ? [features.smallestVia] : [])
+
+const isSmallerVia = (candidate: ViaSize, current: ViaSize | null) =>
+  !current ||
+  candidate.holeDiameterMm < current.holeDiameterMm ||
+  (candidate.holeDiameterMm === current.holeDiameterMm &&
+    candidate.padDiameterMm < current.padDiameterMm)
+
+const getSmallestHoleVia = (features: BoardFeatures): ViaSize | null => {
+  let smallestVia: ViaSize | null = null
+  for (const via of getVias(features)) {
+    if (isSmallerVia(via, smallestVia)) {
+      smallestVia = via
+    }
+  }
+  return smallestVia
+}
+
+const getSmallestKelvinVia = (features: BoardFeatures): ViaSize | null => {
   const kelvin = additionalFeePrices.fourWireKelvinTest
-  return (
-    via !== null &&
-    via.holeDiameterMm < kelvin.viaHoleBelowMm &&
-    via.padDiameterMm <= kelvin.viaPadUpToMm
-  )
+  let smallestVia: ViaSize | null = null
+  for (const via of getVias(features)) {
+    if (
+      via.holeDiameterMm < kelvin.viaHoleBelowMm &&
+      via.padDiameterMm <= kelvin.viaPadUpToMm &&
+      isSmallerVia(via, smallestVia)
+    ) {
+      smallestVia = via
+    }
+  }
+  return smallestVia
 }
 
 const getSmallestViaWithFee = (features: BoardFeatures): ViaSize | null => {
   const { freeVia } = additionalFeePrices.fourWireKelvinTest
   const { widePadExemptionFromHoleMm } = additionalFeePrices.rigidViaDrilling
-  const vias =
-    features.viaSizes ?? (features.smallestVia ? [features.smallestVia] : [])
   let smallestVia: ViaSize | null = null
-  for (const via of vias) {
+  for (const via of getVias(features)) {
     if (via.holeDiameterMm >= freeVia.holeDiameterMm) continue
     if (
       via.holeDiameterMm >= widePadExemptionFromHoleMm &&
@@ -34,7 +56,7 @@ const getSmallestViaWithFee = (features: BoardFeatures): ViaSize | null => {
     ) {
       continue
     }
-    if (!smallestVia || via.holeDiameterMm < smallestVia.holeDiameterMm) {
+    if (isSmallerVia(via, smallestVia)) {
       smallestVia = via
     }
   }
@@ -78,7 +100,7 @@ const estimateRigidViaFees = (board: ReviewedBoard): AdditionalFee[] => {
 
 const estimateFlexViaFee = (board: ReviewedBoard): AdditionalFee[] => {
   const { features } = board
-  const via = features.smallestVia
+  const via = getSmallestHoleVia(features)
   const { verySmallVia } = additionalFeePrices
   const holeBelowMm =
     features.numLayers >= verySmallVia.multilayerFromLayers
@@ -171,9 +193,10 @@ const getReviewWarnings = (board: ReviewedBoard): string[] => {
   const isFlex = features.material === "flex"
   const boardAreaMm2 = features.widthMm * features.heightMm
   const { unpricedThresholds } = additionalFeePrices
-  if (isFlex && needsKelvinTest(features)) {
+  const kelvinVia = isFlex ? getSmallestKelvinVia(features) : null
+  if (kelvinVia) {
     warnings.push(
-      `The smallest via (${features.smallestVia?.holeDiameterMm}/${features.smallestVia?.padDiameterMm}mm) would require a 4-wire Kelvin test on a rigid board. Kelvin testing for flex boards is unpriced.`,
+      `A via (${kelvinVia.holeDiameterMm}/${kelvinVia.padDiameterMm}mm) would require a 4-wire Kelvin test on a rigid board. Kelvin testing for flex boards is unpriced.`,
     )
   }
   if (
@@ -189,7 +212,7 @@ const getReviewWarnings = (board: ReviewedBoard): string[] => {
       "Board is over 650 cm²; JLCPCB large-board fees are not priced here",
     )
   }
-  const via = features.smallestVia
+  const via = getSmallestHoleVia(features)
   const minViaHoleMm = !isFlex
     ? capabilityLimits.minViaHoleMm.rigid
     : features.numLayers >= capabilityLimits.flexMultilayerFromLayers
