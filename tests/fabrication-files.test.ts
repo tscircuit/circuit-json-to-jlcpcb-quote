@@ -23,6 +23,26 @@ const createFiles = (bottomPasteFlashes: string) => ({
     "Designator,Mid X,Mid Y,Layer,Rotation\nJ1,5.0,5.0,top,0\n",
 })
 
+test("explicit positive Gerber coordinates preserve board dimensions and paste counts", () => {
+  const files = createFiles("")
+  const expected = getQuoteInputsFromFabricationFiles(files)
+  files["Edge_Cuts.gbr"] = gerber(
+    "%ADD10C,0.05*%\nD10*\nX0Y0D02*\nX+10000000Y0D01*\nX+10000000Y+10000000D01*\nX0Y+10000000D01*\nX0Y0D01*",
+  )
+  files["F_Paste.gbr"] = gerber("%ADD10C,1.6*%\nD10*\nX+5000000Y5000000D03*")
+  expect(getQuoteInputsFromFabricationFiles(files)).toEqual(expected)
+})
+
+test("positive Gerber arc offsets preserve the minimum trace width", () => {
+  const files = createFiles("")
+  files["F_Cu.gbr"] = gerber(
+    "%ADD10C,0.15*%\nD10*\nG75*\nX0Y0D02*\nG03*\nX2000000Y0I+1000000J+1000000D01*",
+  )
+  expect(
+    getQuoteInputsFromFabricationFiles(files).features.minTraceWidthMm,
+  ).toBe(0.15)
+})
+
 test("bottom paste on through-hole pins and slots draws no warning", () => {
   const inputs = getQuoteInputsFromFabricationFiles(
     // On the round pin, and in the middle of the slot.
