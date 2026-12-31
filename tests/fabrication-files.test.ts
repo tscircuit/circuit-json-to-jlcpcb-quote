@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { summarizeGerber } from "lib/fabrication-files/summarize-gerber"
 import {
   getQuoteInputsFromFabricationFiles,
   quoteFabricationFiles,
@@ -58,4 +59,106 @@ test("placements require a usable BOM unless bare PCBs are requested", async () 
     })
     assert.equal(bare.order.assembly, "none")
   }
+})
+
+test("pen-up D02 moves outside the board outline do not inflate dimensions", () => {
+  // A 40x30mm outline at (100, 50)..(140, 80), parked at (0, 0) before and after.
+  const outlineGerber = gerber(
+    [
+      "%ADD10C,0.05*%",
+      "D10*",
+      "X0Y0D02*",
+      "X100000000Y50000000D02*",
+      "X140000000Y50000000D01*",
+      "X140000000Y80000000D01*",
+      "X100000000Y80000000D01*",
+      "X100000000Y50000000D01*",
+      "X0Y0D02*",
+    ].join("\n"),
+  )
+
+  const outline = summarizeGerber(outlineGerber)
+  expect(outline.minX).toBe(100)
+  expect(outline.maxX).toBe(140)
+  expect(outline.minY).toBe(50)
+  expect(outline.maxY).toBe(80)
+
+  const inputs = getQuoteInputsFromFabricationFiles({
+    "Edge_Cuts.gbr": outlineGerber,
+    "F_Cu.gbr": gerber("%ADD10C,1.6*%\nD10*\nX120000000Y65000000D03*"),
+    "drill-L1-L2.drl": "M48\nMETRIC\nT1C1.0\n%\nT1\nX120.0Y65.0\nM30\n",
+    "bom.csv": "Designator,Comment,Value,Footprint,JLCPCB Part #\n",
+    "pick_and_place.csv": "Designator,Mid X,Mid Y,Layer,Rotation\n",
+  })
+  expect(inputs.features.widthMm).toBe(40)
+  expect(inputs.features.heightMm).toBe(30)
+})
+
+test("D02-only gerber leaves bounds empty and G36 region draws still update bounds", () => {
+  const empty = summarizeGerber(
+    gerber("%ADD10C,0.05*%\nD10*\nX10000000Y20000000D02*"),
+  )
+  expect(empty.minX).toBe(Number.POSITIVE_INFINITY)
+  expect(empty.maxX).toBe(Number.NEGATIVE_INFINITY)
+  expect(empty.minY).toBe(Number.POSITIVE_INFINITY)
+  expect(empty.maxY).toBe(Number.NEGATIVE_INFINITY)
+
+  // A 2x4mm copper region at (10, 20)..(12, 24) outlined with D01 inside G36..G37.
+  const region = summarizeGerber(
+    gerber(
+      [
+        "%ADD10C,0.2*%",
+        "D10*",
+        "G36*",
+        "X10000000Y20000000D02*",
+        "X12000000Y20000000D01*",
+        "X12000000Y24000000D01*",
+        "X10000000Y24000000D01*",
+        "X10000000Y20000000D01*",
+        "G37*",
+      ].join("\n"),
+    ),
+  )
+  expect(region.minX).toBe(10)
+  expect(region.maxX).toBe(12)
+  expect(region.minY).toBe(20)
+  expect(region.maxY).toBe(24)
+  expect(region.minDrawWidthMm).toBeNull()
+})
+
+test("MOMM resets units after MOIN and FSLA parses distinct X and Y decimals", () => {
+  const mmAfterInch = summarizeGerber(
+    [
+      "%FSLAX45Y45*%",
+      "%MOIN*%",
+      "%MOMM*%",
+      "%ADD10C,0.2*%",
+      "D10*",
+      "X0Y0D02*",
+      "X200000Y500000D01*",
+      "M02*",
+    ].join("\n"),
+  )
+  // 200000 / 1e5 = 2mm in X, 500000 / 1e5 = 5mm in Y.
+  expect(mmAfterInch.minX).toBe(0)
+  expect(mmAfterInch.maxX).toBe(2)
+  expect(mmAfterInch.minY).toBe(0)
+  expect(mmAfterInch.maxY).toBe(5)
+
+  const distinctDecimals = summarizeGerber(
+    [
+      "%FSLAX45Y46*%",
+      "%MOMM*%",
+      "%ADD10C,0.2*%",
+      "D10*",
+      "X0Y0D02*",
+      "X400000Y6000000D01*",
+      "M02*",
+    ].join("\n"),
+  )
+  // X scaled by 1e5 and Y scaled by 1e6.
+  expect(distinctDecimals.minX).toBe(0)
+  expect(distinctDecimals.maxX).toBe(4)
+  expect(distinctDecimals.minY).toBe(0)
+  expect(distinctDecimals.maxY).toBe(6)
 })
