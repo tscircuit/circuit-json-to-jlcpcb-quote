@@ -59,3 +59,13 @@ test("placements require a usable BOM unless bare PCBs are requested", async () 
     assert.equal(bare.order.assembly, "none")
   }
 })
+
+test("pick-and-place layer values with surrounding whitespace are recognized", () => {
+  const files = {
+    ...createFiles(""),
+    "pick_and_place.csv":
+      "Designator,Mid X,Mid Y,Layer,Rotation\nJ1,5.0,5.0, top ,0\nU1,2.0,2.0,  Bottom,90\n",
+  }
+  const inputs = getQuoteInputsFromFabricationFiles(files)
+  expect(inputs.features.sidesWithComponents).toEqual(["top", "bottom"])
+})
