@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test"
+import assert from "node:assert/strict"
+import { getBomLinesFromCsv } from "lib/fabrication-files/get-bom-lines-from-csv"
 import {
   getQuoteInputsFromFabricationFiles,
   quoteFabricationFiles,
 } from "lib/index"
-import assert from "node:assert/strict"
 
 const gerber = (body: string) => `%FSLAX46Y46*%\n%MOMM*%\n${body}\nM02*\n`
 
@@ -58,4 +59,48 @@ test("placements require a usable BOM unless bare PCBs are requested", async () 
     })
     assert.equal(bare.order.assembly, "none")
   }
+})
+
+test("groups mixed-case LCSC part numbers into one BOM line", () => {
+  const bom = [
+    "Designator,Comment,Value,Footprint,JLCPCB Part #",
+    "R1,10k,10k,res0402, c25804 ",
+    "R2,10k,10k,res0402,C25804",
+  ].join("\n")
+
+  expect(getBomLinesFromCsv(bom)).toEqual([
+    {
+      designators: ["R1", "R2"],
+      quantity: 2,
+      comment: "10k",
+      requestedJlcPartNumber: "C25804",
+      passiveLookup: undefined,
+    },
+  ])
+})
+
+test("keeps non-LCSC part strings grouped by their trimmed text", () => {
+  const bom = [
+    "Designator,Comment,Value,Footprint,JLCPCB Part #",
+    "U1,Custom,Custom,qfn16,custom-1",
+    "U2,Custom,Custom,qfn16, custom-1 ",
+    "U3,Custom,Custom,qfn16,CUSTOM-1",
+  ].join("\n")
+
+  expect(getBomLinesFromCsv(bom)).toEqual([
+    {
+      designators: ["U1", "U2"],
+      quantity: 2,
+      comment: "Custom",
+      requestedJlcPartNumber: undefined,
+      passiveLookup: undefined,
+    },
+    {
+      designators: ["U3"],
+      quantity: 1,
+      comment: "Custom",
+      requestedJlcPartNumber: undefined,
+      passiveLookup: undefined,
+    },
+  ])
 })

@@ -25,7 +25,10 @@ export const getBomLinesFromCsv = (bomCsv: string): BomLine[] => {
       ""
     ).trim()
     const comment = bomRow.Comment || bomRow.Value || ""
-    const groupKey: BomGroupKey = partNumber || `${comment}:${bomRow.Footprint}`
+    const requestedJlcPartNumber: LcscPartNumber | undefined =
+      LCSC_PART_NUMBER.test(partNumber) ? partNumber.toUpperCase() : undefined
+    const groupKey: BomGroupKey =
+      requestedJlcPartNumber || partNumber || `${comment}:${bomRow.Footprint}`
     const existingLine = linesByGroup.get(groupKey)
     if (existingLine) {
       linesByGroup.set(groupKey, {
@@ -35,8 +38,6 @@ export const getBomLinesFromCsv = (bomCsv: string): BomLine[] => {
       })
       continue
     }
-    const requestedJlcPartNumber: LcscPartNumber | undefined =
-      LCSC_PART_NUMBER.test(partNumber) ? partNumber.toUpperCase() : undefined
     linesByGroup.set(groupKey, {
       designators,
       quantity: designators.length,
