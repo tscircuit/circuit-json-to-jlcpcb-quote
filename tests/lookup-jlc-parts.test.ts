@@ -160,3 +160,21 @@ test("keeps catalog mass and category when search supplies the price", async () 
     category: "Resistors",
   })
 })
+
+test("malformed JSON price tiers report an unexpected API answer", async () => {
+  await expect(
+    lookup(
+      [line],
+      createFakeFetch({
+        catalogComponents: {
+          C7: { ...jlcsearchComponent, price: "[not valid json" },
+        },
+        footprintShapes: {
+          C7: createFootprintShapes({ smt: 2, throughHole: 0 }),
+        },
+      }),
+    ),
+  ).rejects.toThrow(
+    "Unexpected answer from jlcsearch for C7: invalid JSON price tiers",
+  )
+})

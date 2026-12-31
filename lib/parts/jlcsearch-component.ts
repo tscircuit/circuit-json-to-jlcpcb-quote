@@ -34,12 +34,21 @@ export const parseJlcsearchPriceTiers = (
   source: string,
 ): JlcPart["priceTiers"] => {
   const compactTier = /^(\d+)-\d*:((?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)$/i
-  const rows: unknown = price.startsWith("[")
-    ? JSON.parse(price)
-    : price.split(",").map((entry) => {
-        const [, minimum, unitPrice] = compactTier.exec(entry.trim()) ?? []
-        return { qFrom: Number(minimum), price: Number(unitPrice) }
-      })
+  let rows: unknown
+  if (price.startsWith("[")) {
+    try {
+      rows = JSON.parse(price)
+    } catch {
+      throw new Error(
+        `Unexpected answer from ${source}: invalid JSON price tiers`,
+      )
+    }
+  } else {
+    rows = price.split(",").map((entry) => {
+      const [, minimum, unitPrice] = compactTier.exec(entry.trim()) ?? []
+      return { qFrom: Number(minimum), price: Number(unitPrice) }
+    })
+  }
   return parseApiResponse({ schema: priceTierRows, json: rows, source })
     .map(({ qFrom, price }) => ({ fromQuantity: qFrom, unitPrice: price }))
     .sort((a, b) => a.fromQuantity - b.fromQuantity)
