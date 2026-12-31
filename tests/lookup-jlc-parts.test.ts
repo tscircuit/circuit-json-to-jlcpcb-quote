@@ -160,3 +160,19 @@ test("keeps catalog mass and category when search supplies the price", async () 
     category: "Resistors",
   })
 })
+
+test("non-JSON 4xx response fails immediately without retrying", async () => {
+  const callsByUrl = new Map<string, number>()
+  const failingFetch: FetchLike = async (url) => {
+    callsByUrl.set(url, (callsByUrl.get(url) ?? 0) + 1)
+    return {
+      ok: false,
+      status: 403,
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<'")
+      },
+    }
+  }
+  await expect(lookup([line], failingFetch)).rejects.toThrow("HTTP 403")
+  expect([...callsByUrl.values()]).toEqual([1, 1])
+})

@@ -6,6 +6,8 @@ const isOverloaded = (status: number) => status === 429 || status >= 500
 const wait = (delayMs: number) =>
   new Promise((resolve) => setTimeout(resolve, delayMs))
 
+class NonRetryableHttpError extends Error {}
+
 /**
  * Fetch JSON, retrying network errors and overload responses (429, 5xx).
  * Any other status is returned to the caller. Throws once the attempts are
@@ -33,8 +35,20 @@ export const fetchJsonWithRetry = async (
         continue
       }
       if (response.status === 404) return { status: 404, json: null }
+      if (response.status >= 400) {
+        let json: unknown
+        try {
+          json = await response.json()
+        } catch {
+          throw new NonRetryableHttpError(
+            `${request.url} failed with HTTP ${response.status}`,
+          )
+        }
+        return { status: response.status, json }
+      }
       return { status: response.status, json: await response.json() }
     } catch (error) {
+      if (error instanceof NonRetryableHttpError) throw error
       lastFailure = error instanceof Error ? error.message : String(error)
     }
   }
