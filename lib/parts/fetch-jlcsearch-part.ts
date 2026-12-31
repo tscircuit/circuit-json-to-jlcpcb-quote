@@ -14,6 +14,8 @@ const searchResponse = z.object({ components: z.array(jlcsearchComponent) })
 const catalogResponse = z.object({
   components: z.array(jlcsearchCatalogComponent),
 })
+// Match plain numeric strings only so Number("[]") or Number("[5]") is not treated as a price.
+const numericPricePattern = /^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 
 /**
  * Read the exact catalog part and its price tiers. Search can supply a unit
@@ -39,12 +41,14 @@ export const fetchJlcsearchPart = async (
   )
   const price = catalogPart?.price?.trim()
   if (catalogPart && price) {
-    const unitPrice = Number(price)
-    if (Number.isFinite(unitPrice) && unitPrice >= 0) {
-      return convertJlcsearchComponentToJlcPart({
-        ...catalogPart,
-        price: unitPrice,
-      })
+    if (numericPricePattern.test(price)) {
+      const unitPrice = Number(price)
+      if (Number.isFinite(unitPrice) && unitPrice >= 0) {
+        return convertJlcsearchComponentToJlcPart({
+          ...catalogPart,
+          price: unitPrice,
+        })
+      }
     }
     const priceTiers = parseJlcsearchPriceTiers(price, source)
     if (priceTiers.length > 0) {
