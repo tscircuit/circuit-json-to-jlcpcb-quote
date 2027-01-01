@@ -27,7 +27,10 @@ const isSiPrefix = (prefix: string): prefix is SiPrefix =>
  */
 export const getPassiveLookup = (bomRow: CsvRow): PassiveLookup | undefined => {
   const footprint = bomRow.Footprint?.match(PASSIVE_FOOTPRINT)
-  const quantity = (bomRow.Value || bomRow.Comment || "").match(SI_QUANTITY)
+  // Accept Greek mu (U+03BC) as well as the micro sign (U+00B5).
+  const quantity = (bomRow.Value || bomRow.Comment || "")
+    .replace("\u03bc", "µ")
+    .match(SI_QUANTITY)
   if (!footprint?.[1] || !footprint[2] || !quantity) return undefined
   const prefix = quantity[2] ?? ""
   if (!isSiPrefix(prefix)) return undefined
