@@ -4,6 +4,7 @@ import {
   findFabricationFiles,
 } from "./fabrication-files/find-fabrication-files"
 import { getBomLinesFromCsv } from "./fabrication-files/get-bom-lines-from-csv"
+import { getPasteOpeningsFromGerber } from "./fabrication-files/get-paste-openings"
 import { getSidesWithComponents } from "./fabrication-files/get-sides-with-components"
 import { getViaSizes } from "./fabrication-files/get-via-sizes"
 import { isOnDrillHit } from "./fabrication-files/is-on-drill-hit"
@@ -20,7 +21,9 @@ const roundToHundredthMm = (lengthMm: number) =>
 
 const getPasteOpenings = (files: FabricationFiles, pastePattern: RegExp) => {
   const pasteGerber = findFabricationFile(files, pastePattern)
-  return pasteGerber === undefined ? [] : summarizeGerber(pasteGerber).flashes
+  return pasteGerber === undefined
+    ? []
+    : getPasteOpeningsFromGerber(pasteGerber)
 }
 
 const countPasteOpenings = (
