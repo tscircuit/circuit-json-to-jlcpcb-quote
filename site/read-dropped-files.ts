@@ -1,5 +1,10 @@
 import { unzipSync } from "fflate"
 import {
+  createFabricationBundle,
+  isExportMetadata,
+  isFabricationFile,
+} from "../lib/fabrication-files/collect-fabrication-files"
+import {
   type CircuitJson,
   type FabricationFiles,
   parseCircuitJson,
@@ -16,23 +21,24 @@ export type QuoteInput =
   | { kind: "circuit_json"; circuitJson: CircuitJson; sourceName: string }
   | { kind: "fabrication_files"; files: FabricationFiles; sourceName: string }
 
-const FABRICATION_FILE = /\.(gbr|g[tb][lpso]|gko|gm1|g\d+|drl|xln|csv)$/i
 const CIRCUIT_JSON_FILE = /\.json$/i
 const ZIP_FILE = /\.zip$/i
 
-const getFileName = (path: string) => path.split("/").pop() ?? path
+const getFileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
 /** Replace each zip with the files inside it; macOS metadata is dropped. */
 const unpackZips = (droppedFiles: DroppedFile[]): DroppedFile[] =>
   droppedFiles.flatMap((droppedFile) => {
     if (!ZIP_FILE.test(droppedFile.path)) return [droppedFile]
+    // Keep empty fabrication entries for the same layer and duplicate checks
+    // as loose files. Empty JSON placeholders are not quote inputs.
     return Object.entries(unzipSync(droppedFile.bytes))
       .filter(
         ([path, bytes]) =>
-          !path.endsWith("/") &&
-          !path.startsWith("__MACOSX/") &&
-          !getFileName(path).startsWith(".") &&
-          bytes.length > 0,
+          isFabricationFile(path) ||
+          (bytes.length > 0 &&
+            CIRCUIT_JSON_FILE.test(path) &&
+            !isExportMetadata(path)),
       )
       .map(([path, bytes]) => ({ path, bytes }))
   })
@@ -49,14 +55,12 @@ export const readDroppedFiles = (droppedFiles: DroppedFile[]): QuoteInput => {
     .map((file) => getFileName(file.path))
     .join(", ")
 
-  const fabricationFiles = unpackedFiles.filter((file) =>
-    FABRICATION_FILE.test(file.path),
-  )
-  if (fabricationFiles.length > 0) {
-    const files: FabricationFiles = {}
-    for (const file of fabricationFiles) {
-      files[getFileName(file.path)] = decoder.decode(file.bytes)
-    }
+  const { files, addFile } = createFabricationBundle()
+  for (const file of unpackedFiles) {
+    if (!isFabricationFile(file.path)) continue
+    addFile(getFileName(file.path), decoder.decode(file.bytes))
+  }
+  if (Object.keys(files).length > 0) {
     return { kind: "fabrication_files", files, sourceName }
   }
 

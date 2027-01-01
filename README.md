@@ -141,6 +141,13 @@ An existing fabrication export can be quoted directly with
 bun scripts/quote-fabrication-files.ts unzipped-export/ --qty 5 --assembled 5
 ```
 
+Use one export at a time. The folder command and quote page keep numbered
+inner layers (`.G1`, `.G2`, etc.) and ignore macOS metadata. They flatten
+directories, so files with the same name (ignoring case) must have identical
+contents. Conflicting copies stop the quote, even if one copy is empty.
+An empty or whitespace-only copper file also stops the quote. A Gerber
+with a header and end marker but no drawn features still counts as a layer.
+
 ## Quote page
 
 ![Quote page summary](docs/quote-page-summary.png)
