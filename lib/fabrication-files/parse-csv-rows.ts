@@ -14,13 +14,18 @@ export const parseCsvRows = (csvText: string): CsvRow[] => {
     skipEmptyLines: true,
     delimiter: ",",
   })
-  const fatalError = parsed.errors.find(
-    (error) => error.type !== "FieldMismatch",
-  )
-  if (fatalError) {
-    throw new Error(
-      `Could not read CSV (row ${fatalError.row}): ${fatalError.message}`,
-    )
+  for (const error of parsed.errors) {
+    // Optional trailing cells can be omitted, and some exports pad rows
+    // with empty cells. Non-empty overflow can shift a part number or layer.
+    if (error.code === "TooFewFields") continue
+    if (error.code === "TooManyFields" && error.row !== undefined) {
+      const extra: unknown = parsed.data[error.row]?.__parsed_extra
+      if (Array.isArray(extra) && extra.every((cell) => !cell.trim())) continue
+      throw new Error(
+        `CSV data row ${error.row + 1} has more fields than the header. Quote fields containing commas.`,
+      )
+    }
+    throw new Error(`Could not read CSV (row ${error.row}): ${error.message}`)
   }
   const { data: csvRows } = parsed
   return csvRows
