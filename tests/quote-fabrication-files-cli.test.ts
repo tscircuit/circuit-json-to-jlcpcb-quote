@@ -97,13 +97,68 @@ test("metadata and identical copies do not turn a two-layer export into a multil
   expect(JSON.parse(result.stdout).features.numLayers).toBe(2)
 })
 
-test("conflicting files in separate directories cannot overwrite another board's copper", async () => {
-  const files = { ...outerLayers, "revision/board.gtl": trace(0.12) }
+const expectRejectedByAllReaders = async (
+  files: Record<string, string>,
+  reason: RegExp,
+) => {
   for (const zip of [true, false]) {
-    expect(() => drop(files, zip)).toThrow(/conflicting.*board\.gtl/i)
+    expect(() => drop(files, zip)).toThrow(reason)
   }
   const result = await runCli(files)
   expect(result.status).not.toBe(0)
-  expect(result.stderr).toMatch(/conflicting.*board\.gtl/i)
+  expect(result.stderr).toMatch(reason)
   expect(result.stdout).toBe("")
+}
+
+test("conflicting files in separate directories cannot overwrite another board's copper", async () => {
+  await expectRejectedByAllReaders(
+    { ...outerLayers, "revision/board.gtl": trace(0.12) },
+    /conflicting.*board\.gtl/i,
+  )
+})
+
+test("empty copper files cannot silently change the quoted layer count", async () => {
+  await expectRejectedByAllReaders(
+    { ...outerLayers, "board.G1": "", "board.G2": "" },
+    /empty copper.*board\.G[12]/i,
+  )
+  await expectRejectedByAllReaders(
+    {
+      ...outerLayers,
+      "In1_Cu.gbr": "\uFEFF \r\n\t",
+      "In2_Cu.gbr": trace(0.18),
+    },
+    /empty copper.*In1_Cu\.gbr/i,
+  )
+  await expectRejectedByAllReaders(
+    { ...outerLayers, "board.gbl": "" },
+    /empty copper.*board\.gbl/i,
+  )
+})
+
+test("a zero-byte BOM in a ZIP still conflicts with a different copy", async () => {
+  await expectRejectedByAllReaders(
+    {
+      ...outerLayers,
+      "old/bom.csv": "",
+      "new/BOM.csv": "Comment,Designator\n10k,R1\n",
+    },
+    /conflicting.*bom\.csv/i,
+  )
+})
+
+test("a Gerber with no drawn features still represents a layer", async () => {
+  const blank = "%FSLAX46Y46*%\n%MOMM*%\nM02*\n"
+  const files = {
+    ...outerLayers,
+    "board.G1": blank,
+    "board.G2": blank,
+    "empty.drl": "",
+  }
+  for (const zip of [true, false]) {
+    expect(drop(files, zip)).toMatchObject({ kind: "fabrication_files", files })
+  }
+  const result = await runCli(files)
+  expect(result.status).toBe(0)
+  expect(JSON.parse(result.stdout).features.numLayers).toBe(4)
 })

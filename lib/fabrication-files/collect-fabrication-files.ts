@@ -1,4 +1,5 @@
 import type { FabricationFiles } from "../types"
+import { fabricationFilePatterns } from "./find-fabrication-files"
 
 const fabricationExtension = /\.(gbr|g[tb][lpso]|gko|gm1|g\d+|drl|xln|csv)$/i
 
@@ -16,6 +17,11 @@ export const createFabricationBundle = () => {
   const files: FabricationFiles = {}
   const names = new Map<string, string>()
   const addFile = (name: string, content: string) => {
+    if (fabricationFilePatterns.copper.test(name) && !content.trim()) {
+      throw new Error(
+        `Empty copper file ${name}. Re-export the board before quoting.`,
+      )
+    }
     const key = name.toLowerCase()
     const previous = names.get(key)
     if (previous !== undefined) {

@@ -30,10 +30,15 @@ const getFileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 const unpackZips = (droppedFiles: DroppedFile[]): DroppedFile[] =>
   droppedFiles.flatMap((droppedFile) => {
     if (!ZIP_FILE.test(droppedFile.path)) return [droppedFile]
+    // Keep empty fabrication entries for the same layer and duplicate checks
+    // as loose files. Empty JSON placeholders are not quote inputs.
     return Object.entries(unzipSync(droppedFile.bytes))
       .filter(
         ([path, bytes]) =>
-          !path.endsWith("/") && !isExportMetadata(path) && bytes.length > 0,
+          isFabricationFile(path) ||
+          (bytes.length > 0 &&
+            CIRCUIT_JSON_FILE.test(path) &&
+            !isExportMetadata(path)),
       )
       .map(([path, bytes]) => ({ path, bytes }))
   })
