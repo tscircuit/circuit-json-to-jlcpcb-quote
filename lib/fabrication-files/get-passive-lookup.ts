@@ -15,7 +15,8 @@ const SI_PREFIX_SCALE = new Map<SiPrefix, number>([
 type SiPrefix = "p" | "n" | "u" | "µ" | "m" | "" | "k" | "K" | "M"
 
 const PASSIVE_FOOTPRINT = /^(res|cap)(\d{4})/i
-const SI_QUANTITY = /^([\d.]+)\s*([pnuµmkKM]?)/
+// Do not fall back to the mantissa when an exponent is incomplete.
+const SI_QUANTITY = /^([\d.]+(?:[eE][+-]?\d+)?)(?![\d.eE])\s*([pnuµmkKM]?)/
 
 const isSiPrefix = (prefix: string): prefix is SiPrefix =>
   SI_PREFIX_SCALE.has(prefix as SiPrefix)
@@ -32,18 +33,22 @@ export const getPassiveLookup = (bomRow: CsvRow): PassiveLookup | undefined => {
   const prefix = quantity[2] ?? ""
   if (!isSiPrefix(prefix)) return undefined
   const scale = SI_PREFIX_SCALE.get(prefix)
-  const magnitude = Number(quantity[1])
-  if (scale === undefined || !Number.isFinite(magnitude)) return undefined
+  if (scale === undefined) return undefined
+  const literal = quantity[1] ?? ""
+  const rating = Number(literal) * scale
+  if (!Number.isFinite(rating)) return undefined
+  // Underflow must not turn a nonzero rating into a zero-ohm jumper.
+  if (rating === 0 && /^[\d.]*[1-9]/.test(literal)) return undefined
   const chipSize = footprint[2]
   return footprint[1].toLowerCase() === "res"
     ? {
         category: "resistors",
-        query: { resistance: String(magnitude * scale), package: chipSize },
+        query: { resistance: String(rating), package: chipSize },
       }
     : {
         category: "capacitors",
         query: {
-          capacitance: (magnitude * scale).toExponential(),
+          capacitance: rating.toExponential(),
           package: chipSize,
         },
       }
