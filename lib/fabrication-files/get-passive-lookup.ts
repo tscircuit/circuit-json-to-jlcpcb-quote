@@ -15,7 +15,8 @@ const SI_PREFIX_SCALE = new Map<SiPrefix, number>([
 type SiPrefix = "p" | "n" | "u" | "µ" | "m" | "" | "k" | "K" | "M"
 
 const PASSIVE_FOOTPRINT = /^(res|cap)(\d{4})/i
-const SI_QUANTITY = /^([\d.]+)\s*([pnuµmkKM]?)/
+/** Numeric literal (with optional scientific exponent), optional whitespace, optional SI prefix. */
+const SI_QUANTITY = /^([\d.]+(?:[eE][+-]?\d+)?)\s*([pnuµmkKM]?)/
 
 const isSiPrefix = (prefix: string): prefix is SiPrefix =>
   SI_PREFIX_SCALE.has(prefix as SiPrefix)
